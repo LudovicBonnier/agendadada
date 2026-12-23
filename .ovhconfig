@@ -1,0 +1,14 @@
+; Configuration OVH pour hébergement mutualisé - application Node.js
+; Place ce fichier à la RACINE du site (même niveau que le dossier backend/)
+
+app.engine=node
+app.engine.version=22
+app.startup=backend/server.js
+
+; Pas de pare-feu applicatif (géré par OVH)
+http.firewall=none
+
+environment=production
+
+; Le port est imposé par OVH via la variable d'environnement PORT
+; (le code lit process.env.PORT automatiquement)

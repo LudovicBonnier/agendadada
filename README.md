@@ -78,4 +78,4 @@ agenda-familial/
 
 ## 🚀 Déploiement sur OVH (bonnier.fr)
 
-Voir [docs/DEPLOIEMENT-OVH.md](docs/DEPLOIEMENT-OVH.md) — VPS OVH + Nginx + PM2 + Let's Encrypt sur `agenda.bonnier.fr` (~3,59 €/mois).
+✅ **0 €** avec ton hébergement mutualisé Perso existant (Node.js via `.ovhconfig`) : voir [deploy/DEPLOIEMENT-MUTUALISE-OVH.md](deploy/DEPLOIEMENT-MUTUALISE-OVH.md). Alternative VPS : [docs/DEPLOIEMENT-OVH.md](docs/DEPLOIEMENT-OVH.md).

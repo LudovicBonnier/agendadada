@@ -1,8 +1,18 @@
 # 🚀 Déploiement d'AgendaDada sur OVH (bonnier.fr)
 
-Le plus simple et le moins cher : un **VPS OVH** (~4 €/mois) avec **Nginx + PM2 + Let's Encrypt**, sous-domaine `agenda.bonnier.fr`.
+## ✅ Option recommandée : ton hébergement web mutualisé existant (0 €)
 
-> Pourquoi pas l'hébergement mutualisé OVH ? Il ne permet pas d'exécuter une appli Node.js en continu. Le VPS est la solution la plus simple pour Node.
+Ton offre **Perso** sur `bonnier.fr` (cluster114) exécute nativement Node.js grâce au fichier `.ovhconfig` à la racine du site. Le serveur OVH lance et surveille le processus automatiquement.
+
+👉 **Guide pas à pas : [deploy/DEPLOIEMENT-MUTUALISE-OVH.md](../deploy/DEPLOIEMENT-MUTUALISE-OVH.md)**
+
+Résumé : sous-domaine `agenda.bonnier.fr` → SSL Let's Encrypt (onglet SSL) → upload du repo (FTP ou SSH) → `npm install` → redémarrer le module Node (onglet Modules). L'appli est alors sur `https://agenda.bonnier.fr`.
+
+---
+
+## Option alternative : VPS OVH (~3,59 €/mois)
+
+Si tu préfères isoler l'appli de ton site principal, un VPS + Nginx + PM2 + Certbot fonctionne aussi :
 
 ---
 
