@@ -1,0 +1,10 @@
+{
+  "name": "Agenda Familial",
+  "short_name": "Agenda",
+  "description": "Agenda partagé pour la famille Bonnier",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1a1a2e",
+  "theme_color": "#1a1a2e",
+  "icons": []
+}

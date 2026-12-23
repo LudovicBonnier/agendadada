@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Agenda Familial Partagé</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1a1a2e">
+</head>
+<body>
+
+  <!-- ========== PAGE DE CONNEXION ========== -->
+  <div id="login-page" class="page">
+    <div class="login-card">
+      <h1>📅 Agenda Familial</h1>
+      <p class="subtitle">Partagé entre parents et enfants</p>
+      <form id="login-form">
+        <input type="email" id="login-email" placeholder="Email" required autocomplete="username">
+        <input type="password" id="login-password" placeholder="Mot de passe" required autocomplete="current-password">
+        <button type="submit" class="btn-primary">Se connecter</button>
+      </form>
+      <p id="login-error" class="error"></p>
+      <div class="demo-accounts">
+        <p>Comptes de démo :</p>
+        <ul>
+          <li><b>Admin</b> : ludovic@famille.local / admin123</li>
+          <li><b>Parent</b> : yula@famille.local / parent123</li>
+          <li><b>Enfant</b> : enfant@famille.local / enfant123</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== APPLICATION PRINCIPALE ========== -->
+  <div id="app" class="page hidden">
+
+    <!-- Barre supérieure -->
+    <header class="topbar">
+      <button id="menu-toggle" class="icon-btn">☰</button>
+      <h1>Agenda</h1>
+      <div class="topbar-right">
+        <span id="user-badge" class="user-badge"></span>
+        <button id="logout-btn" class="icon-btn" title="Déconnexion">⏻</button>
+      </div>
+    </header>
+
+    <div class="main-layout">
+
+      <!-- Barre latérale -->
+      <aside id="sidebar" class="sidebar">
+        <button id="btn-new-event" class="btn-primary btn-block">＋ Créer</button>
+
+        <div class="mini-cal">
+          <div class="mini-cal-header">
+            <button id="mini-prev" class="mini-nav">‹</button>
+            <span id="mini-month-label"></span>
+            <button id="mini-next" class="mini-nav">›</button>
+          </div>
+          <div class="mini-cal-grid" id="mini-cal-grid"></div>
+        </div>
+
+        <div class="sidebar-section">
+          <h3>Mes agendas <span class="collapse-icon">⌃</span></h3>
+          <ul id="my-calendars" class="cal-list"></ul>
+        </div>
+
+        <div class="sidebar-section">
+          <h3>Autres agendas <button id="add-shared" class="mini-btn">＋</button> <span class="collapse-icon">⌃</span></h3>
+          <ul id="shared-calendars" class="cal-list"></ul>
+        </div>
+
+        <!-- Section admin -->
+        <div id="admin-section" class="sidebar-section hidden">
+          <h3>⚙️ Administration</h3>
+          <button id="btn-admin" class="btn-secondary btn-block">Gérer la famille</button>
+        </div>
+
+        <!-- Section intégration calendrier externe -->
+        <div class="sidebar-section">
+          <h3>🔗 Mon lien calendrier</h3>
+          <button id="btn-ics" class="btn-secondary btn-block">Copier le lien iCal</button>
+          <p class="ics-hint">Pour l'ajouter dans Outlook ou Google Calendar</p>
+        </div>
+      </aside>
+
+      <!-- Calendrier principal -->
+      <main class="calendar-area">
+        <div class="cal-toolbar">
+          <button id="today-btn" class="btn-today">Aujourd'hui</button>
+          <div class="cal-nav">
+            <button id="prev-month" class="icon-btn">‹</button>
+            <button id="next-month" class="icon-btn">›</button>
+          </div>
+          <h2 id="month-label"></h2>
+          <div class="view-toggle">
+            <button class="view-btn active" data-view="month">Mois</button>
+          </div>
+        </div>
+        <div id="calendar" class="calendar-grid"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ========== MODALE : Nouvel événement ========== -->
+  <div id="event-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modal-title">Nouvel événement</h2>
+        <button class="icon-btn modal-close">✕</button>
+      </div>
+      <form id="event-form">
+        <input type="hidden" id="event-id">
+        <label>Titre
+          <input type="text" id="event-title" required placeholder="Ex: Dîner chez mamie">
+        </label>
+        <label>Description
+          <textarea id="event-desc" rows="2" placeholder="Détails..."></textarea>
+        </label>
+        <div class="form-row">
+          <label>Début
+            <input type="datetime-local" id="event-start" required>
+          </label>
+          <label>Fin
+            <input type="datetime-local" id="event-end" required>
+          </label>
+        </div>
+        <label>Lieu
+          <input type="text" id="event-location" placeholder="Adresse...">
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="event-allday"> Journée entière
+        </label>
+        <label>Participants
+          <div id="event-members" class="member-picker"></div>
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-delete-event" class="btn-danger hidden">Supprimer</button>
+          <button type="submit" class="btn-primary">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========== MODALE : Administration ========== -->
+  <div id="admin-modal" class="modal hidden">
+    <div class="modal-content modal-wide">
+      <div class="modal-header">
+        <h2>⚙️ Gestion de la famille</h2>
+        <button class="icon-btn modal-close">✕</button>
+      </div>
+      <div class="admin-body">
+        <h3>Membres</h3>
+        <table class="admin-table">
+          <thead><tr><th>Couleur</th><th>Nom</th><th>Email</th><th>Rôle</th><th>Actions</th></tr></thead>
+          <tbody id="admin-users-body"></tbody>
+        </table>
+        <h3>Ajouter un membre</h3>
+        <form id="add-user-form" class="add-user-form">
+          <input type="text" id="new-name" placeholder="Nom" required>
+          <input type="email" id="new-email" placeholder="Email" required>
+          <input type="password" id="new-password" placeholder="Mot de passe" required>
+          <select id="new-role">
+            <option value="parent">Parent</option>
+            <option value="enfant">Enfant</option>
+            <option value="admin">Admin</option>
+          </select>
+          <input type="color" id="new-color" value="#3b82f6">
+          <button type="submit" class="btn-primary">Ajouter</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

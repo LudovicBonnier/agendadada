@@ -1,0 +1,425 @@
+// ===== Agenda Familial Partagé - Application =====
+const API = ''; // même origine
+let token = localStorage.getItem('agenda_token');
+let currentUser = JSON.parse(localStorage.getItem('agenda_user') || 'null');
+let allMembers = [];
+let allEvents = [];
+let visibleCalendars = new Set();
+let currentDate = new Date(); // mois affiché
+let selectedDay = new Date();
+
+const $ = sel => document.querySelector(sel);
+const $$ = sel => document.querySelectorAll(sel);
+
+// ===== Helpers API =====
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, {
+    ...opts,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': 'Bearer ' + token } : {}),
+      ...(opts.headers || {})
+    }
+  });
+  if (res.status === 401 && token) { logout(); throw new Error('Session expirée'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Erreur');
+  return data;
+}
+
+const MONTHS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const DAYS = ['LUN.','MAR.','MER.','JEU.','VEN.','SAM.','DIM.'];
+const DAYS_FULL = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+
+function fmtDate(d) { return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; }
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+function toLocalInput(iso) {
+  const d = new Date(iso);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+// ===== Auth =====
+async function login(email, password) {
+  const data = await api('/api/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+  token = data.token;
+  currentUser = data.user;
+  localStorage.setItem('agenda_token', token);
+  localStorage.setItem('agenda_user', JSON.stringify(currentUser));
+  showApp();
+}
+
+function logout() {
+  token = null; currentUser = null;
+  localStorage.removeItem('agenda_token');
+  localStorage.removeItem('agenda_user');
+  $('#login-page').classList.remove('hidden');
+  $('#app').classList.add('hidden');
+}
+
+async function showApp() {
+  $('#login-page').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  // Badge utilisateur avec sa couleur
+  const badge = $('#user-badge');
+  badge.textContent = currentUser.name;
+  badge.style.background = currentUser.color + '33';
+  badge.style.color = currentUser.color;
+  badge.style.border = `1px solid ${currentUser.color}`;
+  // Admin voit la section admin
+  if (currentUser.role === 'admin') $('#admin-section').classList.remove('hidden');
+  await loadMembers();
+  renderSidebar();
+  await loadEvents();
+  renderCalendar();
+  renderMiniCal();
+}
+
+// ===== Membres =====
+async function loadMembers() {
+  allMembers = await api('/api/members');
+  visibleCalendars = new Set(allMembers.map(m => m.id));
+}
+
+function renderSidebar() {
+  const myList = $('#my-calendars');
+  myList.innerHTML = '';
+  allMembers.forEach(m => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="cal-dot" style="background:${m.color}"></span> ${m.name} <input type="checkbox" class="cal-check" ${visibleCalendars.has(m.id)?'checked':''} data-id="${m.id}">`;
+    li.querySelector('input').addEventListener('change', e => {
+      e.stopPropagation();
+      if (e.target.checked) visibleCalendars.add(m.id); else visibleCalendars.delete(m.id);
+      renderCalendar();
+    });
+    li.addEventListener('click', () => {
+      // Bascule exclusive sur ce calendrier
+      visibleCalendars = new Set([m.id]);
+      renderSidebar();
+      renderCalendar();
+    });
+    myList.appendChild(li);
+  });
+}
+
+// ===== Événements =====
+async function loadEvents() {
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  const from = new Date(year, month, 1).toISOString();
+  const to = new Date(year, month + 1, 0, 23, 59).toISOString();
+  allEvents = await api(`/api/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+}
+
+function renderCalendar() {
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  $('#month-label').textContent = `${MONTHS[month]} ${year}`;
+
+  const grid = $('#calendar');
+  grid.innerHTML = '';
+
+  DAYS.forEach(d => {
+    const el = document.createElement('div');
+    el.className = 'cal-dow';
+    el.textContent = d;
+    grid.appendChild(el);
+  });
+
+  const firstDay = new Date(year, month, 1);
+  // Lundi = 0 ... Dimanche = 6
+  let startOffset = (firstDay.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const today = new Date();
+
+  const totalCells = 42;
+  for (let i = 0; i < totalCells; i++) {
+    const dayNum = i - startOffset + 1;
+    const cellDate = new Date(year, month, dayNum);
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell';
+    if (dayNum < 1 || dayNum > daysInMonth) {
+      cell.classList.add('other-month');
+      cellDate.setDate(dayNum);
+    }
+    const isToday = cellDate.toDateString() === today.toDateString();
+    if (isToday) cell.classList.add('today');
+
+    cell.innerHTML = `<span class="day-num">${cellDate.getDate()}</span>`;
+
+    // Événements du jour visibles
+    const dayStr = cellDate.toISOString().slice(0, 10);
+    const dayEvents = allEvents.filter(ev => {
+      const evDate = ev.start_time.slice(0, 10);
+      if (evDate !== dayStr) return false;
+      return ev.members.some(m => visibleCalendars.has(m.id));
+    });
+
+    dayEvents.forEach(ev => {
+      const evEl = document.createElement('div');
+      evEl.className = 'cal-event';
+      // Couleur du premier participant visible
+      const visMember = ev.members.find(m => visibleCalendars.has(m.id));
+      evEl.style.background = visMember ? visMember.color : '#666';
+      evEl.textContent = `${ev.all_day ? '' : fmtTime(ev.start_time) + ' '}${ev.title}`;
+      evEl.title = `${ev.title}\n${fmtTime(ev.start_time)} - ${fmtTime(ev.end_time)}\nParticipants: ${ev.members.map(m=>m.name).join(', ')}`;
+      evEl.addEventListener('click', e => { e.stopPropagation(); openEventModal(ev); });
+      cell.appendChild(evEl);
+    });
+
+    cell.addEventListener('click', () => {
+      selectedDay = new Date(cellDate);
+      openEventModal(null, cellDate);
+    });
+
+    grid.appendChild(cell);
+  }
+}
+
+// ===== Mini calendrier =====
+function renderMiniCal() {
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  $('#mini-month-label').textContent = `${MONTHS[month]} ${year}`;
+
+  const grid = $('#mini-cal-grid');
+  grid.innerHTML = '';
+  ['L','M','M','J','V','S','D'].forEach(d => {
+    const el = document.createElement('div');
+    el.className = 'dow';
+    el.textContent = d;
+    grid.appendChild(el);
+  });
+
+  const firstDay = new Date(year, month, 1);
+  const startOffset = (firstDay.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const today = new Date();
+
+  for (let i = 0; i < 42; i++) {
+    const dayNum = i - startOffset + 1;
+    const el = document.createElement('div');
+    if (dayNum < 1 || dayNum > daysInMonth) {
+      el.className = 'day other-month';
+      const d = new Date(year, month, dayNum);
+      el.textContent = d.getDate();
+    } else {
+      el.className = 'day';
+      el.textContent = dayNum;
+      if (new Date(year, month, dayNum).toDateString() === today.toDateString()) el.classList.add('today');
+      if (new Date(year, month, dayNum).toDateString() === selectedDay.toDateString()) el.classList.add('selected');
+      el.addEventListener('click', () => {
+        selectedDay = new Date(year, month, dayNum);
+        currentDate = new Date(year, month, 1);
+        loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
+      });
+    }
+    grid.appendChild(el);
+  }
+}
+
+// ===== Modale événement =====
+function openEventModal(event, date) {
+  const modal = $('#event-modal');
+  $('#modal-title').textContent = event ? 'Modifier l\'événement' : 'Nouvel événement';
+  $('#event-id').value = event ? event.id : '';
+  $('#event-title').value = event ? event.title : '';
+  $('#event-desc').value = event ? (event.description || '') : '';
+  $('#event-location').value = event ? (event.location || '') : '';
+  $('#event-allday').checked = event ? !!event.all_day : false;
+
+  const d = date || new Date();
+  const start = event ? event.start_time : toLocalInput(d.toISOString());
+  const end = event ? event.end_time : toLocalInput(new Date(d.getTime() + 3600000).toISOString());
+  $('#event-start').value = toLocalInput(start);
+  $('#event-end').value = toLocalInput(end);
+
+  // Sélecteur de participants
+  const picker = $('#event-members');
+  picker.innerHTML = '';
+  const selectedIds = event ? new Set(event.members.map(m => m.id)) : new Set([currentUser.id]);
+  allMembers.forEach(m => {
+    const lbl = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = m.id;
+    cb.checked = selectedIds.has(m.id);
+    if (currentUser.role === 'enfant') { cb.checked = (m.id === currentUser.id); cb.disabled = true; }
+    lbl.appendChild(cb);
+    lbl.appendChild(document.createTextNode(' '));
+    const dot = document.createElement('span');
+    dot.className = 'cal-dot';
+    dot.style.background = m.color;
+    lbl.appendChild(dot);
+    lbl.appendChild(document.createTextNode(' ' + m.name + ` (${m.role})`));
+    picker.appendChild(lbl);
+  });
+
+  $('#btn-delete-event').classList.toggle('hidden', !event);
+  modal.classList.remove('hidden');
+}
+
+async function saveEvent(e) {
+  e.preventDefault();
+  const id = $('#event-id').value;
+  const memberIds = [...$$('#event-members input:checked')].map(i => i.value);
+  const body = {
+    title: $('#event-title').value,
+    description: $('#event-desc').value,
+    start_time: new Date($('#event-start').value).toISOString(),
+    end_time: new Date($('#event-end').value).toISOString(),
+    all_day: $('#event-allday').checked,
+    location: $('#event-location').value,
+    member_ids: memberIds
+  };
+  if (id) await api(`/api/events/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+  else await api('/api/events', { method: 'POST', body: JSON.stringify(body) });
+  $('#event-modal').classList.add('hidden');
+  await loadEvents();
+  renderCalendar();
+  renderMiniCal();
+}
+
+async function deleteEvent() {
+  const id = $('#event-id').value;
+  if (!id || !confirm('Supprimer cet événement ?')) return;
+  await api(`/api/events/${id}`, { method: 'DELETE' });
+  $('#event-modal').classList.add('hidden');
+  await loadEvents();
+  renderCalendar();
+  renderMiniCal();
+}
+
+// ===== Admin =====
+async function openAdmin() {
+  const users = await api('/api/admin/users');
+  const tbody = $('#admin-users-body');
+  tbody.innerHTML = '';
+  users.forEach(u => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="color" value="${u.color}" data-field="color" data-id="${u.id}" class="admin-color"></td>
+      <td><input type="text" value="${u.name}" data-field="name" data-id="${u.id}" class="admin-name admin-input"></td>
+      <td><input type="email" value="${u.email}" data-field="email" data-id="${u.id}" class="admin-email admin-input"></td>
+      <td><select data-field="role" data-id="${u.id}" class="admin-role">
+        <option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>
+        <option value="parent" ${u.role==='parent'?'selected':''}>Parent</option>
+        <option value="enfant" ${u.role==='enfant'?'selected':''}>Enfant</option>
+      </select></td>
+      <td><button class="mini-btn admin-del" data-id="${u.id}" ${u.id===currentUser.id?'disabled':''}>🗑</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  // Écouteurs
+  $$('.admin-color').forEach(inp => inp.addEventListener('change', async () => {
+    await api(`/api/admin/users/${inp.dataset.id}`, { method: 'PUT', body: JSON.stringify({ color: inp.value }) });
+  }));
+  $$('.admin-name').forEach(inp => inp.addEventListener('change', async () => {
+    await api(`/api/admin/users/${inp.dataset.id}`, { method: 'PUT', body: JSON.stringify({ name: inp.value }) });
+  }));
+  $$('.admin-email').forEach(inp => inp.addEventListener('change', async () => {
+    try {
+      await api(`/api/admin/users/${inp.dataset.id}`, { method: 'PUT', body: JSON.stringify({ email: inp.value }) });
+    } catch (err) {
+      alert('❌ ' + err.message);
+      inp.value = inp.defaultValue;
+    }
+  }));
+  $$('.admin-role').forEach(sel => sel.addEventListener('change', async () => {
+    await api(`/api/admin/users/${sel.dataset.id}`, { method: 'PUT', body: JSON.stringify({ role: sel.value }) });
+  }));
+  $$('.admin-del').forEach(btn => btn.addEventListener('click', async () => {
+    if (!confirm('Supprimer ce membre ?')) return;
+    await api(`/api/admin/users/${btn.dataset.id}`, { method: 'DELETE' });
+    openAdmin();
+    await loadMembers();
+    renderSidebar();
+  }));
+  $('#admin-modal').classList.remove('hidden');
+}
+
+async function addUser(e) {
+  e.preventDefault();
+  await api('/api/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: $('#new-name').value,
+      email: $('#new-email').value,
+      password: $('#new-password').value,
+      role: $('#new-role').value,
+      color: $('#new-color').value
+    })
+  });
+  $('#add-user-form').reset();
+  openAdmin();
+  await loadMembers();
+  renderSidebar();
+}
+
+// ===== Lien iCal =====
+async function copyIcsLink() {
+  const data = await api('/api/my-ics');
+  // Pour Outlook/Exchange, utiliser l'URL réseau (IP locale), pas localhost
+  const url = data.full_url;
+  try { await navigator.clipboard.writeText(url); } catch {}
+  alert(
+    '✅ Lien iCal copié dans le presse-papiers !\n\n' +
+    url + '\n\n' +
+    '📋 Dans Outlook :\n' +
+    '  1. Clic droit sur "Mes calendriers" > "Ajouter un calendrier" > "S\'abonner à partir du web"\n' +
+    '  2. Coller l\'URL ci-dessus\n' +
+    '  3. Nommer "Agenda de ' + (currentUser.name.split(' ')[0]) + '" > Enregistrer\n\n' +
+    '⚠️ Utiliser l\'adresse IP (pas localhost) pour qu\'Outlook puisse joindre le serveur.\n' +
+    '🔄 Les événements apparaîtront à la prochaine synchronisation (Envoyer/Recevoir, ou ~1h).'
+  );
+}
+
+// ===== Événements UI =====
+document.addEventListener('DOMContentLoaded', () => {
+  if (token && currentUser) showApp();
+
+  $('#login-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('#login-error').textContent = '';
+    try { await login($('#login-email').value, $('#login-password').value); }
+    catch (err) { $('#login-error').textContent = err.message; }
+  });
+
+  $('#logout-btn').addEventListener('click', logout);
+  $('#menu-toggle').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+
+  $('#today-btn').addEventListener('click', () => {
+    currentDate = new Date();
+    selectedDay = new Date();
+    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
+  });
+  $('#prev-month').addEventListener('click', () => {
+    currentDate.setMonth(currentDate.getMonth() - 1);
+    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
+  });
+  $('#next-month').addEventListener('click', () => {
+    currentDate.setMonth(currentDate.getMonth() + 1);
+    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
+  });
+  $('#mini-prev').addEventListener('click', () => {
+    currentDate.setMonth(currentDate.getMonth() - 1);
+    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
+  });
+  $('#mini-next').addEventListener('click', () => {
+    currentDate.setMonth(currentDate.getMonth() + 1);
+    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
+  });
+
+  $('#btn-new-event').addEventListener('click', () => openEventModal(null, selectedDay));
+  $('#event-form').addEventListener('submit', saveEvent);
+  $('#btn-delete-event').addEventListener('click', deleteEvent);
+  $$('.modal-close').forEach(b => b.addEventListener('click', () => b.closest('.modal').classList.add('hidden')));
+  $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); }));
+
+  $('#btn-admin').addEventListener('click', openAdmin);
+  $('#add-user-form').addEventListener('submit', addUser);
+  $('#btn-ics').addEventListener('click', copyIcsLink);
+});
