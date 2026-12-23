@@ -24,11 +24,14 @@ function save(data) {
 const db = load();
 
 if (db.users.length === 0) {
+  // Mots de passe par défaut : définis par variables d'environnement, sinon valeurs de démo
+  // ⚠️ Change-les immédiatement après le premier déploiement (admin de l'appli ou en éditant data.json)
+  const pwd = (name) => process.env['PWD_' + name.toUpperCase()] || 'CHANGE_ME_' + name;
   db.users = [
-    { id: uuidv4(), name: 'Ludovic BONNIER',  email: 'ludovic@famille.local', password: 'admin123',  role: 'admin',  color: '#f59e0b', ics_token: uuidv4()+uuidv4(), created_at: new Date().toISOString() },
-    { id: uuidv4(), name: 'yula bonnier',     email: 'yula@famille.local',    password: 'parent123', role: 'parent', color: '#ef4444', ics_token: uuidv4()+uuidv4(), created_at: new Date().toISOString() },
-    { id: uuidv4(), name: 'Audrey BERTHOMIER', email: 'audrey@famille.local', password: 'parent123', role: 'parent', color: '#22c55e', ics_token: uuidv4()+uuidv4(), created_at: new Date().toISOString() },
-    { id: uuidv4(), name: 'Enfant',           email: 'enfant@famille.local',  password: 'enfant123', role: 'enfant', color: '#3b82f6', ics_token: uuidv4()+uuidv4(), created_at: new Date().toISOString() },
+    { id: uuidv4(), name: 'Ludovic BONNIER',  email: process.env.ADMIN_EMAIL || 'ludovic@famille.local', password: pwd('admin'),  role: 'admin',  color: '#f59e0b', ics_token: uuidv4()+uuidv4(), created_at: new Date().toISOString() },
+    { id: uuidv4(), name: 'yula bonnier',     email: 'yula@famille.local',    password: pwd('parent'), role: 'parent', color: '#ef4444', ics_token: uuidv4()+uuidv4(), created_at: new Date().toISOString() },
+    { id: uuidv4(), name: 'Audrey BERTHOMIER', email: 'audrey@famille.local', password: pwd('parent'), role: 'parent', color: '#22c55e', ics_token: uuidv4()+uuidv4(), created_at: new Date().toISOString() },
+    { id: uuidv4(), name: 'Enfant',           email: 'enfant@famille.local',  password: pwd('enfant'), role: 'enfant', color: '#3b82f6', ics_token: uuidv4()+uuidv4(), created_at: new Date().toISOString() },
   ];
   const ludovic = db.users[0], yula = db.users[1];
   const samples = [

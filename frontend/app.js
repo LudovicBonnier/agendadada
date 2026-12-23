@@ -309,6 +309,7 @@ async function openAdmin() {
         <option value="parent" ${u.role==='parent'?'selected':''}>Parent</option>
         <option value="enfant" ${u.role==='enfant'?'selected':''}>Enfant</option>
       </select></td>
+      <td><input type="password" placeholder="Nouveau MDP" data-field="password" data-id="${u.id}" class="admin-input admin-pwd"></td>
       <td><button class="mini-btn admin-del" data-id="${u.id}" ${u.id===currentUser.id?'disabled':''}>🗑</button></td>
     `;
     tbody.appendChild(tr);
@@ -327,6 +328,11 @@ async function openAdmin() {
       alert('❌ ' + err.message);
       inp.value = inp.defaultValue;
     }
+  }));
+  $$('.admin-pwd').forEach(inp => inp.addEventListener('change', async () => {
+    if (!inp.value) return;
+    await api(`/api/admin/users/${inp.dataset.id}`, { method: 'PUT', body: JSON.stringify({ password: inp.value }) });
+    inp.value = ''; inp.placeholder = '✓ changé';
   }));
   $$('.admin-role').forEach(sel => sel.addEventListener('change', async () => {
     await api(`/api/admin/users/${sel.dataset.id}`, { method: 'PUT', body: JSON.stringify({ role: sel.value }) });

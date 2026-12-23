@@ -20,27 +20,27 @@ Dans le manager OVH : **Web Cloud > Hébergements web > bonnier.fr**
 - Onglet **« SSL »** > **Commander un certificat SSL gratuit (Let's Encrypt)** pour `agenda.bonnier.fr`
 - Puis dans **« Mes sites »**, cocher **SSL** sur la ligne `agenda.bonnier.fr`
 
-## 3️⃣ Uploader le code DANS LE DOSSIER /agenda/ uniquement
+## 3️⃣ Uploader le code DANS LE DOSSIER /agenda/ (méthode FTP — sans SSH)
 
-✅ **Aucune installation nécessaire** : le backend est 100% Node.js natif (zéro dépendance npm), donc le déploiement Git OVH suffit.
+✅ **Aucune installation nécessaire** : backend 100% Node.js natif (zéro dépendance npm).
 
-**Méthode recommandée — déploiement Git automatique (onglet « Mes sites » > agenda > Git)** :
-- Dépôt : `https://github.com/LudovicBonnier/agendadada.git`
-- Branche : `main`
-- Appliquer → OVH clone le repo dans `/agenda/`
-- Pour les mises à jour auto : copier le **webhook** affiché et l'ajouter dans GitHub (repo agendadada > Settings > Webhooks)
+**Méthode recommandée sans SSH — FTP manuel avec FileZilla (gratuit)** :
 
-**Méthode FTP manuelle** : uploader le contenu du repo dans `agenda/` :
+1. Télécharger le repo : GitHub → `LudovicBonnier/agendadada` → **Code (vert) → Download ZIP** → dézipper
+2. FileZilla → connecte-toi au FTP de l'hébergement (identifiants dans l'onglet **FTP-SSH**, partie FTP — l'offre Perso a FTP même sans SSH)
+   - Hôte : `ftp.cluster114.hosting.ovh.net` (ou l'hôte indiqué), utilisateur = login FTP, port 21
+3. Côté distant, aller dans **`agenda/`** (le dossier racine du site agenda)
+4. Uploader tout le contenu du ZIP dans `agenda/` :
 
 ```
 agenda/
-├── .ovhconfig          ← Node.js 22, démarrage backend/server.js (uniquement ici !)
-├── backend/            ← server.js, db.js, package.json  (PAS de npm install nécessaire)
+├── .ovhconfig          ← Node.js 22, démarrage backend/server.js
+├── backend/            ← server.js, db.js, package.json  (PAS de npm install !)
 ├── frontend/           ← index.html, style.css, app.js, manifest.json
 ├── android/  deploy/  docs/  README.md  .gitignore
 ```
 
-> 💾 Les données sont stockées dans `agenda/backend/data.json` (créé automatiquement, écriture atomique).
+**Alternative si tu rends le repo GitHub public** : dans « Mes sites » > agenda > **Git**, mets `https://github.com/LudovicBonnier/agendadada.git` + branche `main` → OVH clone tout seul. ⚠️ Le repo public expose le code source (pas les données — `data.json` est exclu du repo).
 
 ## 4️⃣ Vérifier le moteur Node sur le sous-domaine
 
@@ -57,8 +57,14 @@ agenda/
 
 ## 6️⃣ Mises à jour
 
-Si déploiement Git configuré : `git push` sur GitHub → OVH redéploie automatiquement (webhook).
-Sinon : re-uploader les fichiers modifiés par FTP dans `/agenda/` puis redémarrer le module Node (onglet Modules).
+Re-uploader les fichiers modifiés par FTP dans `/agenda/` (ou re-dézipper), puis **redémarrer le module Node** (onglet Modules). Si le repo GitHub est public et le déploiement Git configuré, chaque `git push` redéploie automatiquement.
+
+## 7️⃣ Premier lancement — changer les mots de passe ⚠️
+
+Les comptes sont créés avec des mots de passe par défaut (`CHANGE_ME_admin`, `CHANGE_ME_parent`, `CHANGE_ME_enfant`) ou définis par les variables d'environnement `PWD_ADMIN`, `PWD_PARENT`, `PWD_ENFANT`, `ADMIN_EMAIL`.
+
+1. Connecte-toi avec `ludovic@famille.local` / `CHANGE_ME_admin` (ou ton `ADMIN_EMAIL`/`PWD_ADMIN`)
+2. Va dans **⚙️ Administration** → change le mot de passe de chaque membre (colonne mot de passe) — les mots de passe sont stockés dans `agenda/backend/data.json` sur le serveur
 
 ---
 
