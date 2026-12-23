@@ -1,19 +1,45 @@
-// Stockage JSON simple (remplace SQLite - portable, sans compilation native)
+// Stockage JSON simple avec écriture ATOMIQUE (tmp + rename)
+// Sur le serveur Linux (OVH), SQLite est utilisé automatiquement si better-sqlite3 est installé.
+const fs = require('fs');
+const path = require('path');
+const { v4: uuidv4 } = require('uuid');
+
+// --- Choisir SQLite (prod Linux) si better-sqlite3 est disponible, sinon JSON (dev Windows) ---
+let useSqlite = false;
+try {
+  require.resolve('better-sqlite3');
+  useSqlite = true;
+} catch { useSqlite = false; }
+
+if (useSqlite) {
+  module.exports = require('./db-sqlite');
+} else {
+  initJsonDb();
+}
+
+function initJsonDb() {
 const fs = require('fs');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 
 const DATA_FILE = path.join(__dirname, 'data.json');
+const TMP_FILE = DATA_FILE + '.tmp';
 
 function load() {
   if (fs.existsSync(DATA_FILE)) {
-    return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    try {
+      return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    } catch {
+      return { users: [], events: [], event_members: [] };
+    }
   }
   return { users: [], events: [], event_members: [] };
 }
 
+// Écriture atomique : écrire dans .tmp puis renommer (évite la corruption si crash)
 function save(data) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+  fs.writeFileSync(TMP_FILE, JSON.stringify(data, null, 2));
+  fs.renameSync(TMP_FILE, DATA_FILE);
 }
 
 // Initialisation avec données de démo
@@ -135,3 +161,5 @@ module.exports = {
       .sort((a, b) => a.start_time.localeCompare(b.start_time));
   }
 };
+
+} // fin initJsonDb()
