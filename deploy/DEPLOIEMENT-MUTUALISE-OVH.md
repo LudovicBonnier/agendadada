@@ -2,13 +2,17 @@
 
 ✅ **Bonne nouvelle** : ton offre **Perso** (déjà payée) suffit. Les hébergements web OVH exécutent nativement les applis **Node.js** — pas besoin de VPS.
 
+> ⚠️ **IMPORTANT — tu as déjà WordPress sur www.bonnier.fr** : on déploie l'agenda dans un **sous-dossier isolé** `/agenda/` avec son propre sous-domaine `agenda.bonnier.fr`. **Ne rien uploader à la racine du FTP** (là où est WordPress) : le `.ovhconfig` Node.js ne doit exister que dans `/agenda/`, sinon tu risques de basculer tout le site en Node et de casser WordPress.
+
 ---
 
-## 1️⃣ Créer le sous-domaine `agenda.bonnier.fr`
+## 1️⃣ Créer le sous-domaine `agenda.bonnier.fr` avec un dossier dédié
 
 Dans le manager OVH : **Web Cloud > Hébergements web > bonnier.fr**
 - Onglet **« Mes sites »** (multisite) > **Ajouter un domaine ou sous-domaine**
-- Choisir `agenda.bonnier.fr`, racine : `/` (la racine FTP) ou un sous-dossier dédié
+- Domaine : `agenda.bonnier.fr`
+- **Racine du site** : choisir **« Créer un nouveau dossier »** et le nommer `agenda`
+  (⚠️ ne PAS pointer vers la racine `/` où est WordPress)
 - Valider. Le DNS se crée automatiquement.
 
 ## 2️⃣ Activer le certificat SSL (HTTPS) — obligatoire pour Outlook
@@ -16,80 +20,59 @@ Dans le manager OVH : **Web Cloud > Hébergements web > bonnier.fr**
 - Onglet **« SSL »** > **Commander un certificat SSL gratuit (Let's Encrypt)** pour `agenda.bonnier.fr`
 - Puis dans **« Mes sites »**, cocher **SSL** sur la ligne `agenda.bonnier.fr`
 
-## 3️⃣ Uploader le code
+## 3️⃣ Uploader le code DANS LE DOSSIER /agenda/ uniquement
 
-Le plus simple : **FTP** (ou SSH si activé, onglet FTP-SSH).
+Via FTP (FileZilla) ou SSH (onglet FTP-SSH). **Cible : le dossier `agenda/` à la racine du FTP, PAS la racine elle-même.**
 
-Depuis ton PC, avec un client FTP (FileZilla) ou en ligne de commande :
+Contenu à uploader dans `agenda/` (tout le contenu du repo) :
 
-```bash
-# Se connecter au FTP OVH (cluster114, filer 596 d'après ton manager)
-# Identifiants : ceux de l'hébergement web bonnier.fr
-
-# Uploader tout le contenu du repo agendadada à la racine du site :
-#   .ovhconfig          ← obligatoire, à la racine
-#   backend/            ← server.js, db.js, package.json, ...
-#   frontend/           ← index.html, style.css, app.js
-#   android/  deploy/  docs/  README.md  .gitignore
+```
+agenda/
+├── .ovhconfig          ← Node.js 22, démarrage backend/server.js (uniquement ici !)
+├── backend/            ← server.js, db.js, db-sqlite.js, package.json, ecosystem.config.js
+├── frontend/           ← index.html, style.css, app.js, manifest.json
+├── android/  deploy/  docs/  README.md  .gitignore
 ```
 
-Ou en SSH (si activé sur l'hébergement) :
+En SSH :
 ```bash
-ssh ftp-user@cluster114.hosting.ovh.net
-cd www/   # ou le dossier racine du site agenda.bonnier.fr
+cd www/agenda/   # le dossier créé à l'étape 1
 git clone https://github.com/LudovicBonnier/agendadada.git .
 cd backend && npm install --production
 ```
 
-> ⚠️ Ne pas uploader `node_modules/` (trop lourd) — faire `npm install` sur le serveur en SSH, ou uploader le dossier tel quel depuis ton PC (il est déjà installé localement).
+> ⚠️ Ne pas uploader `node_modules/` depuis le PC si tu fais `npm install` en SSH. Sinon uploader tel quel.
 
-## 4️⃣ Installer les dépendances (si upload FTP sans SSH)
+## 4️⃣ Vérifier le moteur Node sur le sous-domaine
 
-Si tu n'as pas SSH : uploader le dossier `backend/node_modules` depuis ton PC (déjà installé localement avec `npm install`).
+- Onglet **« Modules »** (ou Multisite > config du sous-domaine) : vérifier que `agenda.bonnier.fr` utilise bien le moteur **Node.js 22**
+- Le `.ovhconfig` dans `/agenda/` s'applique uniquement à ce dossier ; WordPress à la racine reste en PHP ✅
+- Cliquer sur **redémarrer** le module si besoin
 
-Si tu as SSH :
+## 5️⃣ Vérifier
+
+- `https://www.bonnier.fr` → WordPress fonctionne toujours ✅
+- `https://agenda.bonnier.fr` → page de connexion de l'agenda ✅
+- Login : `ludovic@famille.local` / `admin123`
+- **« Copier le lien iCal »** → `https://agenda.bonnier.fr/ics/<token>.ics` → à coller dans Outlook
+
+## 6️⃣ Mises à jour
+
 ```bash
-cd /var/www/.../backend  # chemin du site sur le serveur
-npm install --production
-```
-
-## 5️⃣ Redémarrer l'application
-
-Dans le manager OVH > bonnier.fr > onglet **« Modules »** (ou **« Opérations »**) :
-- Vérifier que le moteur **Node.js 22** est sélectionné
-- Cliquer sur **« Redémarrer le module »** / l'application démarre automatiquement grâce au `.ovhconfig`
-
-Ou en SSH : toucher le fichier startup, ou via le manager.
-
-## 6️⃣ Vérifier
-
-- `https://agenda.bonnier.fr` → page de connexion de l'agenda
-- Se connecter : `ludovic@famille.local` / `admin123`
-- Cliquer sur **« Copier le lien iCal »** → l'URL est maintenant :
-  `https://agenda.bonnier.fr/ics/<token>.ics`
-- L'ajouter dans Outlook : *Ajouter un calendrier > S'abonner à partir du web*
-
-## 7️⃣ Mises à jour
-
-Re-uploader les fichiers modifiés (FTP) ou en SSH :
-```bash
-cd <dossier du site> && git pull origin main
-# puis redémarrer le module Node dans le manager OVH (onglet Modules)
+cd www/agenda/ && git pull origin main && cd backend && npm install --production
+# puis redémarrer le module Node du sous-domaine dans le manager
 ```
 
 ---
 
-## ⚠️ Points d'attention sur mutualisé OVH
+## ⚠️ Points d'attention
 
 | Point | Détail |
 |---|---|
-| **Port** | Imposé par OVH via `process.env.PORT` — le code le lit déjà ✅ |
-| **Écoute** | `0.0.0.0` ✅ (déjà dans le code) |
-| **Stockage** | `backend/data.json` créé automatiquement, persistant sur le FTP ✅ |
-| **Redémarrage auto** | OVH relance le process Node s'il plante ✅ |
-| **HTTPS** | Let's Encrypt gratuit, à activer dans l'onglet SSL ✅ |
-| **Mémoire** | Limite ~128-512 Mo selon l'offre — suffisant pour un agenda familial ✅ |
+| **WordPress protégé** | `.ovhconfig` Node uniquement dans `/agenda/` ; la racine reste en PHP ✅ |
+| **Sous-domaine** | `agenda.bonnier.fr` → dossier `agenda` (jamais la racine `/`) ✅ |
+| **Port** | Imposé par OVH via `process.env.PORT` — le code le lit ✅ |
+| **Stockage** | `backend/agenda.db` (SQLite) ou `data.json` créé dans `/agenda/backend/`, persistant ✅ |
+| **HTTPS** | Let's Encrypt gratuit sur le sous-domaine, à activer dans l'onglet SSL ✅ |
+| **Coût** | **0 €** — hébergement Perso existant |
 
-## 💰 Coût
-
-**0 €** — tout tourne sur ton hébergement Perso existant (bonnier.fr, cluster114).
