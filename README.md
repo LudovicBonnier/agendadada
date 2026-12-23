@@ -74,3 +74,8 @@ agenda-familial/
 | Modifier/supprimer ses propres événements | ✅ | ✅ | ✅ |
 | Gérer les membres (ajouter, changer nom/email/rôle/couleur, supprimer) | ✅ | ❌ | ❌ |
 | Voir le lien iCal personnel | ✅ | ✅ | ✅ |
+
+
+## 🚀 Déploiement sur OVH (bonnier.fr)
+
+Voir [docs/DEPLOIEMENT-OVH.md](docs/DEPLOIEMENT-OVH.md) — VPS OVH + Nginx + PM2 + Let's Encrypt sur `agenda.bonnier.fr` (~3,59 €/mois).
