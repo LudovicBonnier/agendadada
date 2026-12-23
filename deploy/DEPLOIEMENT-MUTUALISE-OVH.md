@@ -22,26 +22,25 @@ Dans le manager OVH : **Web Cloud > Hébergements web > bonnier.fr**
 
 ## 3️⃣ Uploader le code DANS LE DOSSIER /agenda/ uniquement
 
-Via FTP (FileZilla) ou SSH (onglet FTP-SSH). **Cible : le dossier `agenda/` à la racine du FTP, PAS la racine elle-même.**
+✅ **Aucune installation nécessaire** : le backend est 100% Node.js natif (zéro dépendance npm), donc le déploiement Git OVH suffit.
 
-Contenu à uploader dans `agenda/` (tout le contenu du repo) :
+**Méthode recommandée — déploiement Git automatique (onglet « Mes sites » > agenda > Git)** :
+- Dépôt : `https://github.com/LudovicBonnier/agendadada.git`
+- Branche : `main`
+- Appliquer → OVH clone le repo dans `/agenda/`
+- Pour les mises à jour auto : copier le **webhook** affiché et l'ajouter dans GitHub (repo agendadada > Settings > Webhooks)
+
+**Méthode FTP manuelle** : uploader le contenu du repo dans `agenda/` :
 
 ```
 agenda/
 ├── .ovhconfig          ← Node.js 22, démarrage backend/server.js (uniquement ici !)
-├── backend/            ← server.js, db.js, db-sqlite.js, package.json, ecosystem.config.js
+├── backend/            ← server.js, db.js, package.json  (PAS de npm install nécessaire)
 ├── frontend/           ← index.html, style.css, app.js, manifest.json
 ├── android/  deploy/  docs/  README.md  .gitignore
 ```
 
-En SSH :
-```bash
-cd www/agenda/   # le dossier créé à l'étape 1
-git clone https://github.com/LudovicBonnier/agendadada.git .
-cd backend && npm install --production
-```
-
-> ⚠️ Ne pas uploader `node_modules/` depuis le PC si tu fais `npm install` en SSH. Sinon uploader tel quel.
+> 💾 Les données sont stockées dans `agenda/backend/data.json` (créé automatiquement, écriture atomique).
 
 ## 4️⃣ Vérifier le moteur Node sur le sous-domaine
 
@@ -58,10 +57,8 @@ cd backend && npm install --production
 
 ## 6️⃣ Mises à jour
 
-```bash
-cd www/agenda/ && git pull origin main && cd backend && npm install --production
-# puis redémarrer le module Node du sous-domaine dans le manager
-```
+Si déploiement Git configuré : `git push` sur GitHub → OVH redéploie automatiquement (webhook).
+Sinon : re-uploader les fichiers modifiés par FTP dans `/agenda/` puis redémarrer le module Node (onglet Modules).
 
 ---
 

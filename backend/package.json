@@ -1,19 +1,9 @@
 {
-  "name": "agenda-familial-backend",
+  "name": "agendadada-backend",
   "version": "1.0.0",
-  "description": "Backend API pour l'agenda familial partagé (admin, parents, enfant) avec flux iCal",
+  "description": "Agenda familial partage - 100% Node.js natif, zéro dépendance (compatible OVH mutualisé sans SSH)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js"
-  },
-  "dependencies": {
-    "express": "^4.18.2",
-    "cors": "^2.8.5",
-    "body-parser": "^1.20.2",
-    "uuid": "^9.0.0"
-  },
-  "optionalDependencies": {
-    "better-sqlite3": "^11.0.0"
+    "start": "node server.js"
   }
 }

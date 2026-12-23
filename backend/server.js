@@ -1,154 +1,47 @@
-// Serveur API Agenda Familial Partagé
-const express = require('express');
-const cors = require('cors');
-const bodyParser = require('body-parser');
-const { v4: uuidv4 } = require('uuid');
+// Agenda Familial - serveur 100% Node.js natif (zéro dépendance npm)
+// Compatible hébergement mutualisé OVH (déploiement Git seul, sans npm install)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const db = require('./db');
 
-const app = express();
 const PORT = process.env.PORT || 3000;
+const FRONTEND = path.join(__dirname, '..', 'frontend');
 
-app.use(cors());
-app.use(bodyParser.json());
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.ics': 'text/calendar; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json'
+};
 
-// --- Authentification simple (session par token en mémoire) ---
-const sessions = {}; // token -> userId
+// --- Sessions en mémoire ---
+const sessions = {};
 
-function auth(req, res, next) {
-  const token = req.headers['authorization']?.replace('Bearer ', '');
-  if (!token || !sessions[token]) return res.status(401).json({ error: 'Non authentifié' });
+function json(res, code, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS' });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', c => { data += c; if (data.length > 1e6) req.destroy(); });
+    req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); } });
+  });
+}
+
+function auth(req) {
+  const h = req.headers['authorization'] || '';
+  const token = h.replace('Bearer ', '');
+  if (!token || !sessions[token]) return null;
   const user = db.prepare('SELECT id, name, email, role, color FROM users WHERE id = ?').get(sessions[token]);
-  if (!user) return res.status(401).json({ error: 'Session invalide' });
-  req.user = user;
-  next();
+  return user || null;
 }
 
-function requireRole(...roles) {
-  return (req, res, next) => {
-    if (!roles.includes(req.user.role)) return res.status(403).json({ error: 'Droits insuffisants' });
-    next();
-  };
-}
-
-// --- Routes publiques ---
-
-// Connexion
-app.post('/api/login', (req, res) => {
-  const { email, password } = req.body;
-  const user = db.prepare('SELECT * FROM users WHERE email = ? AND password = ?').get(email, password);
-  if (!user) return res.status(401).json({ error: 'Identifiants incorrects' });
-  const token = uuidv4();
-  sessions[token] = user.id;
-  res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color } });
-});
-
-// Inscription
-app.post('/api/register', (req, res) => {
-  const { name, email, password, role, color } = req.body;
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-  if (existing) return res.status(409).json({ error: 'Email déjà utilisé' });
-  const id = uuidv4();
-  const icsToken = uuidv4() + uuidv4();
-  db.prepare('INSERT INTO users (id, name, email, password, role, color, ics_token) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(id, name, email, password, role || 'enfant', color || '#3b82f6', icsToken);
-  res.status(201).json({ id, name, email, role, color });
-});
-
-// --- Routes protégées ---
-
-// Liste des membres
-app.get('/api/members', auth, (req, res) => {
-  res.json(db.prepare('SELECT id, name, email, role, color FROM users ORDER BY role, name').all());
-});
-
-// Liste des événements
-app.get('/api/events', auth, (req, res) => {
-  const { from, to, member } = req.query;
-  const events = db.getEventsWithMembers(from, to, member);
-  res.json(events);
-});
-
-// Créer un événement
-app.post('/api/events', auth, (req, res) => {
-  const { title, description, start_time, end_time, all_day, location, member_ids } = req.body;
-  if (!title || !start_time || !end_time) return res.status(400).json({ error: 'Titre, début et fin requis' });
-
-  let members = member_ids || [req.user.id];
-  if (req.user.role === 'enfant') members = [req.user.id];
-
-  const id = uuidv4();
-  db.prepare('INSERT INTO events (id, title, description, start_time, end_time, all_day, location, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, title, description || '', start_time, end_time, all_day ? 1 : 0, location || '', req.user.id);
-  for (const m of members) {
-    db.prepare('INSERT INTO event_members (event_id, user_id) VALUES (?, ?)').run(id, m);
-  }
-
-  const event = db.prepare('SELECT * FROM events WHERE id = ?').get(id);
-  res.status(201).json(event);
-});
-
-// Modifier un événement
-app.put('/api/events/:id', auth, (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
-  if (!ev) return res.status(404).json({ error: 'Événement introuvable' });
-  if (req.user.role !== 'admin' && ev.created_by !== req.user.id)
-    return res.status(403).json({ error: 'Vous ne pouvez modifier que vos propres événements' });
-
-  const { title, description, start_time, end_time, all_day, location, member_ids } = req.body;
-  db.prepare('UPDATE events SET title=?, description=?, start_time=?, end_time=?, all_day=?, location=?, updated_at=datetime(\'now\') WHERE id=?')
-    .run(title || ev.title, description ?? ev.description, start_time || ev.start_time, end_time || ev.end_time,
-         all_day !== undefined ? (all_day ? 1 : 0) : ev.all_day, location ?? ev.location, req.params.id);
-
-  if (member_ids) {
-    if (req.user.role === 'enfant') member_ids = [req.user.id];
-    db.prepare('DELETE FROM event_members WHERE event_id = ?').run(req.params.id);
-    for (const m of member_ids) {
-      db.prepare('INSERT INTO event_members (event_id, user_id) VALUES (?, ?)').run(req.params.id, m);
-    }
-  }
-  res.json(db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id));
-});
-
-// Supprimer un événement
-app.delete('/api/events/:id', auth, (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
-  if (!ev) return res.status(404).json({ error: 'Événement introuvable' });
-  if (req.user.role !== 'admin' && ev.created_by !== req.user.id)
-    return res.status(403).json({ error: 'Vous ne pouvez supprimer que vos propres événements' });
-  db.prepare('DELETE FROM events WHERE id = ?').run(req.params.id);
-  res.json({ success: true });
-});
-
-// Gestion des membres (admin)
-app.get('/api/admin/users', auth, requireRole('admin'), (req, res) => {
-  res.json(db.prepare('SELECT id, name, email, role, color, ics_token FROM users').all());
-});
-
-app.put('/api/admin/users/:id', auth, requireRole('admin'), (req, res) => {
-  const { name, email, role, color, password } = req.body;
-  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
-  if (!u) return res.status(404).json({ error: 'Utilisateur introuvable' });
-  // Vérifier l'unicité de l'email si modifié
-  if (email && email !== u.email) {
-    const dup = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-    if (dup) return res.status(409).json({ error: 'Cet email est déjà utilisé par un autre membre' });
-  }
-  db.prepare('UPDATE users SET name=?, email=?, role=?, color=?, password=COALESCE(?, password) WHERE id=?')
-    .run(name || u.name, email || u.email, role || u.role, color || u.color, password || null, req.params.id);
-  res.json({ success: true });
-});
-
-app.delete('/api/admin/users/:id', auth, requireRole('admin'), (req, res) => {
-  if (req.params.id === req.user.id) return res.status(400).json({ error: 'Impossible de se supprimer soi-même' });
-  db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
-  res.json({ success: true });
-});
-
-// --- Flux iCal (.ics) pour Outlook / Google Calendar ---
-// Convertit une date locale (sans fuseau, ex: "2027-01-15T18:30:00") en UTC ICS avec Z
-// ou en format DATE (jour entier) pour les événements all_day.
 function toICSDateTime(localStr) {
-  // localStr ex: "2027-01-15T18:30:00" -> interprété comme heure locale du serveur
   const d = new Date(localStr);
   const pad = n => String(n).padStart(2, '0');
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth()+1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
@@ -162,92 +55,159 @@ function escapeICS(s) {
   return (s || '').replace(/\\/g, '\\\\').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 }
 
-app.get('/ics/:token.ics', (req, res) => {
-  const user = db.prepare('SELECT * FROM users WHERE ics_token = ?').get(req.params.token);
-  if (!user) return res.status(404).send('Calendrier introuvable');
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  const m = req.method;
 
-  const events = db.getEventsForUser(user.id);
+  if (m === 'OPTIONS') return json(res, 204, {});
 
-  let ics = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Agenda Familial//FR',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    `X-WR-CALNAME:Agenda de ${escapeICS(user.name)}`,
-    'X-WR-TIMEZONE:Europe/Paris',
-    'X-PUBLISHED-TTL:PT1H',
-  ];
-
-  for (const ev of events) {
-    const lines = [
-      'BEGIN:VEVENT',
-      `UID:${ev.id}@agenda-familial`,
-      `DTSTAMP:${toICSDateTime(new Date().toISOString())}`,
-      `SEQUENCE:0`,
-      `STATUS:CONFIRMED`,
-    ];
-    if (ev.all_day) {
-      // Événement journée entière : DTSTART/DTEND en VALUE=DATE (DTEND exclusif = lendemain)
-      const endExclusive = new Date(ev.end_time);
-      endExclusive.setDate(endExclusive.getDate() + 1);
-      const pad = n => String(n).padStart(2, '0');
-      const endDateOnly = `${endExclusive.getFullYear()}${pad(endExclusive.getMonth()+1)}${pad(endExclusive.getDate())}`;
-      lines.push(`DTSTART;VALUE=DATE:${toICSDateOnly(ev.start_time)}`);
-      lines.push(`DTEND;VALUE=DATE:${endDateOnly}`);
-    } else {
-      lines.push(`DTSTART;TZID=Europe/Paris:${ev.start_time.replace(/[-:]/g, '').slice(0, 15)}`);
-      lines.push(`DTEND;TZID=Europe/Paris:${ev.end_time.replace(/[-:]/g, '').slice(0, 15)}`);
-    }
-    lines.push(`SUMMARY:${escapeICS(ev.title)}`);
-    if (ev.description) lines.push(`DESCRIPTION:${escapeICS(ev.description)}`);
-    if (ev.location) lines.push(`LOCATION:${escapeICS(ev.location)}`);
-    lines.push('END:VEVENT');
-    ics.push(...lines);
+  // ===== API =====
+  if (p === '/api/login' && m === 'POST') {
+    const { email, password } = await readBody(req);
+    const user = db.prepare('SELECT * FROM users WHERE email = ? AND password = ?').get(email, password);
+    if (!user) return json(res, 401, { error: 'Identifiants incorrects' });
+    const token = crypto.randomUUID();
+    sessions[token] = user.id;
+    return json(res, 200, { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color } });
   }
-  ics.push('END:VCALENDAR');
 
-  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-  res.setHeader('Content-Disposition', `inline; filename="agenda-${user.name.replace(/\s+/g, '-')}.ics"`);
-  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-  res.send(ics.join('\r\n'));
-});
-
-// Token ICS personnel
-app.get('/api/my-ics', auth, (req, res) => {
-  const u = db.prepare('SELECT ics_token, name FROM users WHERE id = ?').get(req.user.id);
-  // Construire l'URL avec l'IP locale du serveur (pas localhost, inaccessible depuis Outlook/Exchange)
-  const os = require('os');
-  const nets = os.networkInterfaces();
-  let localIP = 'localhost';
-  for (const name of Object.keys(nets)) {
-    for (const net of nets[name] || []) {
-      if (net.family === 'IPv4' && !net.internal) { localIP = net.address; break; }
-    }
+  if (p === '/api/register' && m === 'POST') {
+    const b = await readBody(req);
+    if (db.prepare('SELECT id FROM users WHERE email = ?').get(b.email)) return json(res, 409, { error: 'Email déjà utilisé' });
+    const id = crypto.randomUUID();
+    db.prepare('INSERT INTO users (id, name, email, password, role, color, ics_token) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(id, b.name, b.email, b.password, b.role || 'enfant', b.color || '#3b82f6', crypto.randomUUID() + crypto.randomUUID());
+    return json(res, 201, { id, name: b.name, email: b.email, role: b.role, color: b.color });
   }
-  const port = process.env.PORT || 3000;
-  const fullUrl = `http://${localIP}:${port}/ics/${u.ics_token}.ics`;
-  res.json({
-    ics_url: `/ics/${u.ics_token}.ics`,
-    full_url: fullUrl,
-    local_url: `http://localhost:${port}/ics/${u.ics_token}.ics`,
-    name: u.name
+
+  // --- Routes protégées ---
+  const user = auth(req);
+  const protectedRoutes = p.startsWith('/api/') || p.startsWith('/ics/');
+  if (p.startsWith('/api/') && !user && p !== '/api/login' && p !== '/api/register') return json(res, 401, { error: 'Non authentifié' });
+
+  if (p === '/api/members' && m === 'GET') {
+    return json(res, 200, db.prepare('SELECT id, name, email, role, color FROM users ORDER BY role, name').all());
+  }
+
+  if (p === '/api/events' && m === 'GET') {
+    const from = url.searchParams.get('from'), to = url.searchParams.get('to'), member = url.searchParams.get('member');
+    return json(res, 200, db.getEventsWithMembers(from, to, member));
+  }
+
+  if (p === '/api/events' && m === 'POST') {
+    const b = await readBody(req);
+    if (!b.title || !b.start_time || !b.end_time) return json(res, 400, { error: 'Titre, début et fin requis' });
+    let members = b.member_ids || [user.id];
+    if (user.role === 'enfant') members = [user.id];
+    const id = crypto.randomUUID();
+    db.prepare('INSERT INTO events (id, title, description, start_time, end_time, all_day, location, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, b.title, b.description || '', b.start_time, b.end_time, b.all_day ? 1 : 0, b.location || '', user.id);
+    for (const mm of members) db.prepare('INSERT INTO event_members (event_id, user_id) VALUES (?, ?)').run(id, mm);
+    return json(res, 201, db.prepare('SELECT * FROM events WHERE id = ?').get(id));
+  }
+
+  let mm = p.match(/^\/api\/events\/([a-f0-9-]+)$/);
+  if (mm && m === 'PUT') {
+    const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(mm[1]);
+    if (!ev) return json(res, 404, { error: 'Événement introuvable' });
+    if (user.role !== 'admin' && ev.created_by !== user.id) return json(res, 403, { error: 'Droits insuffisants' });
+    const b = await readBody(req);
+    db.prepare('UPDATE events SET title=?, description=?, start_time=?, end_time=?, all_day=?, location=? WHERE id=?')
+      .run(b.title || ev.title, b.description ?? ev.description, b.start_time || ev.start_time, b.end_time || ev.end_time, b.all_day !== undefined ? (b.all_day?1:0) : ev.all_day, b.location ?? ev.location, mm[1]);
+    if (b.member_ids) {
+      let ids = b.member_ids;
+      if (user.role === 'enfant') ids = [user.id];
+      db.prepare('DELETE FROM event_members WHERE event_id = ?').run(mm[1]);
+      for (const x of ids) db.prepare('INSERT INTO event_members (event_id, user_id) VALUES (?, ?)').run(mm[1], x);
+    }
+    return json(res, 200, db.prepare('SELECT * FROM events WHERE id = ?').get(mm[1]));
+  }
+  if (mm && m === 'DELETE') {
+    const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(mm[1]);
+    if (!ev) return json(res, 404, { error: 'Événement introuvable' });
+    if (user.role !== 'admin' && ev.created_by !== user.id) return json(res, 403, { error: 'Droits insuffisants' });
+    db.prepare('DELETE FROM events WHERE id = ?').run(mm[1]);
+    return json(res, 200, { success: true });
+  }
+
+  if (p === '/api/admin/users' && m === 'GET') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    return json(res, 200, db.prepare('SELECT id, name, email, role, color, ics_token FROM users').all());
+  }
+  mm = p.match(/^\/api\/admin\/users\/([a-f0-9-]+)$/);
+  if (mm && m === 'PUT') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(mm[1]);
+    if (!u) return json(res, 404, { error: 'Utilisateur introuvable' });
+    const b = await readBody(req);
+    if (b.email && b.email !== u.email && db.prepare('SELECT id FROM users WHERE email = ?').get(b.email))
+      return json(res, 409, { error: 'Cet email est déjà utilisé par un autre membre' });
+    db.prepare('UPDATE users SET name=?, email=?, role=?, color=?, password=COALESCE(?, password) WHERE id=?')
+      .run(b.name || u.name, b.email || u.email, b.role || u.role, b.color || u.color, b.password || null, mm[1]);
+    return json(res, 200, { success: true });
+  }
+  if (mm && m === 'DELETE') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    if (mm[1] === user.id) return json(res, 400, { error: 'Impossible de se supprimer soi-même' });
+    db.prepare('DELETE FROM users WHERE id = ?').run(mm[1]);
+    return json(res, 200, { success: true });
+  }
+
+  if (p === '/api/my-ics' && m === 'GET') {
+    const u = db.prepare('SELECT ics_token, name FROM users WHERE id = ?').get(user.id);
+    const os = require('os');
+    let localIP = 'localhost';
+    for (const name of Object.keys(os.networkInterfaces()))
+      for (const net of os.networkInterfaces()[name] || [])
+        if (net.family === 'IPv4' && !net.internal) localIP = net.address;
+    return json(res, 200, {
+      ics_url: `/ics/${u.ics_token}.ics`,
+      full_url: `https://agenda.bonnier.fr/ics/${u.ics_token}.ics`,
+      name: u.name
+    });
+  }
+
+  // ===== Flux iCal public =====
+  mm = p.match(/^\/ics\/([a-f0-9-]+)\.ics$/);
+  if (mm) {
+    const u = db.prepare('SELECT * FROM users WHERE ics_token = ?').get(mm[1]);
+    if (!u) { res.writeHead(404); return res.end('Calendrier introuvable'); }
+    const events = db.getEventsForUser(u.id);
+    let ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Agenda Familial//FR','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+      `X-WR-CALNAME:Agenda de ${escapeICS(u.name)}`,'X-WR-TIMEZONE:Europe/Paris','X-PUBLISHED-TTL:PT1H'];
+    for (const ev of events) {
+      const lines = ['BEGIN:VEVENT', `UID:${ev.id}@agenda-familial`, `DTSTAMP:${toICSDateTime(new Date().toISOString())}`, 'SEQUENCE:0', 'STATUS:CONFIRMED'];
+      if (ev.all_day) {
+        const endEx = new Date(ev.end_time); endEx.setDate(endEx.getDate() + 1);
+        const pad = n => String(n).padStart(2, '0');
+        lines.push(`DTSTART;VALUE=DATE:${toICSDateOnly(ev.start_time)}`);
+        lines.push(`DTEND;VALUE=DATE:${endEx.getFullYear()}${pad(endEx.getMonth()+1)}${pad(endEx.getDate())}`);
+      } else {
+        lines.push(`DTSTART;TZID=Europe/Paris:${ev.start_time.replace(/[-:]/g, '').slice(0, 15)}`);
+        lines.push(`DTEND;TZID=Europe/Paris:${ev.end_time.replace(/[-:]/g, '').slice(0, 15)}`);
+      }
+      lines.push(`SUMMARY:${escapeICS(ev.title)}`);
+      if (ev.description) lines.push(`DESCRIPTION:${escapeICS(ev.description)}`);
+      if (ev.location) lines.push(`LOCATION:${escapeICS(ev.location)}`);
+      lines.push('END:VEVENT');
+      ics.push(...lines);
+    }
+    ics.push('END:VCALENDAR');
+    res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate', 'Access-Control-Allow-Origin': '*' });
+    return res.end(ics.join('\r\n'));
+  }
+
+  // ===== Fichiers statiques (frontend) =====
+  let filePath = path.join(FRONTEND, p === '/' ? 'index.html' : p);
+  if (!filePath.startsWith(FRONTEND)) { res.writeHead(403); return res.end(); }
+  fs.readFile(filePath, (err, content) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' });
+    res.end(content);
   });
 });
 
-// Servir le frontend statique
-app.use(express.static(require('path').join(__dirname, '..', 'frontend')));
-
-app.listen(PORT, '0.0.0.0', () => {
-  const os = require('os');
-  const nets = os.networkInterfaces();
-  let localIP = 'localhost';
-  for (const name of Object.keys(nets)) {
-    for (const net of nets[name] || []) {
-      if (net.family === 'IPv4' && !net.internal) { localIP = net.address; break; }
-    }
-  }
-  console.log(`✅ Agenda familial démarré :`);
-  console.log(`   Local   : http://localhost:${PORT}`);
-  console.log(`   Réseau  : http://${localIP}:${PORT}  ← utiliser cette URL pour l'abonnement iCal dans Outlook`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`✅ AgendaDada démarré sur le port ${PORT}`);
 });
