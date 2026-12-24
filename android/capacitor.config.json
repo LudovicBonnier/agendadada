@@ -1,6 +1,6 @@
 {
-  "appId": "com.famille.bonnier.agenda",
-  "appName": "Agenda Familial",
+  "appId": "com.famille.bonnier.app",
+  "appName": "App Familiale",
   "webDir": "../frontend",
   "bundledWebRuntime": false,
   "server": {

@@ -38,12 +38,12 @@ npx cap open android
 Dans `capacitor.config.json`, modifier l'URL du serveur :
 
 - **Mode développement local** : `http://192.168.1.x:3000` (IP locale du PC qui héberge le backend)
-- **Mode production** : `https://agenda.votredomaine.fr` (si hébergé en ligne)
+- **Mode production** : `https://app.votredomaine.fr` (si hébergé en ligne)
 
 > ⚠️ Pour que l'APK fonctionne, le téléphone et le serveur doivent être sur le même réseau WiFi, ou le backend doit être hébergé en ligne (HTTPS obligatoire en production).
 
 ## Alternative : PWA installable
 
-Sans APK, l'agenda est déjà installable comme application :
+Sans APK, l'app est déjà installable comme application :
 - Sur Android Chrome : menu ⋮ > « Ajouter à l'écran d'accueil »
-- L'agenda apparaîtra alors comme une vraie appli avec icône
+- L'app apparaîtra alors comme une vraie appli avec icône

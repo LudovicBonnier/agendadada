@@ -1,4 +1,4 @@
-# 📅 Agenda Familial Partagé - Documentation
+# 📅 App Familiale Partagé - Documentation
 
 Application web responsive + APK Android + intégration Outlook/Google Calendar pour la famille Bonnier.
 
@@ -35,7 +35,7 @@ Ouvrir `http://localhost:3000` dans le navigateur.
 
 ## 🔗 Intégration Outlook / Google Calendar
 
-1. Se connecter à l'agenda web
+1. Se connecter à l'app web
 2. Cliquer sur **« Copier le lien iCal »** dans la barre latérale → le lien avec l'**IP locale** du PC est copié (ex: `http://172.22.x.x:3000/ics/....ics`)
 3. Dans **Outlook** : clic droit sur *Mes calendriers* > **Ajouter un calendrier** > **S'abonner à partir du web** → coller l'URL → Enregistrer
 4. Dans **Google Calendar** : *Autres calendriers* > **+** > **À partir de l'URL** → coller l'URL
@@ -47,7 +47,7 @@ Ouvrir `http://localhost:3000` dans le navigateur.
 ## 📂 Structure du projet
 
 ```
-agenda-familial/
+app-familial/
 ├── backend/
 │   ├── server.js       # API Express (auth, événements, admin, iCal)
 │   ├── db.js           # Base SQLite + données de démo

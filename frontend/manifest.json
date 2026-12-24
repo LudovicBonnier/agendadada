@@ -1,7 +1,7 @@
 {
-  "name": "Agenda Familial",
-  "short_name": "Agenda",
-  "description": "Agenda partagé pour la famille Bonnier",
+  "name": "App Familiale",
+  "short_name": "App",
+  "description": "App partagé pour la famille Bonnier",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#1a1a2e",

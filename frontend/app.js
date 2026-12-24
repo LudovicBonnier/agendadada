@@ -1,7 +1,7 @@
-// ===== Agenda Familial Partagé - Application =====
+// ===== App Familiale Partagé - Application =====
 const API = ''; // même origine
-let token = localStorage.getItem('agenda_token');
-let currentUser = JSON.parse(localStorage.getItem('agenda_user') || 'null');
+let token = localStorage.getItem('app_token');
+let currentUser = JSON.parse(localStorage.getItem('app_user') || 'null');
 let allMembers = [];
 let allEvents = [];
 let visibleCalendars = new Set();
@@ -47,15 +47,15 @@ async function login(email, password) {
   const data = await api('/api/login', { method: 'POST', body: JSON.stringify({ email, password }) });
   token = data.token;
   currentUser = data.user;
-  localStorage.setItem('agenda_token', token);
-  localStorage.setItem('agenda_user', JSON.stringify(currentUser));
+  localStorage.setItem('app_token', token);
+  localStorage.setItem('app_user', JSON.stringify(currentUser));
   showApp();
 }
 
 function logout() {
   token = null; currentUser = null;
-  localStorage.removeItem('agenda_token');
-  localStorage.removeItem('agenda_user');
+  localStorage.removeItem('app_token');
+  localStorage.removeItem('app_user');
   $('#login-page').classList.remove('hidden');
   $('#app').classList.add('hidden');
 }
@@ -377,7 +377,7 @@ async function copyIcsLink() {
     '📋 Dans Outlook :\n' +
     '  1. Clic droit sur "Mes calendriers" > "Ajouter un calendrier" > "S\'abonner à partir du web"\n' +
     '  2. Coller l\'URL ci-dessus\n' +
-    '  3. Nommer "Agenda de ' + (currentUser.name.split(' ')[0]) + '" > Enregistrer\n\n' +
+    '  3. Nommer "App de ' + (currentUser.name.split(' ')[0]) + '" > Enregistrer\n\n' +
     '⚠️ Utiliser l\'adresse IP (pas localhost) pour qu\'Outlook puisse joindre le serveur.\n' +
     '🔄 Les événements apparaîtront à la prochaine synchronisation (Envoyer/Recevoir, ou ~1h).'
   );

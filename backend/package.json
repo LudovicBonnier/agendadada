@@ -1,7 +1,7 @@
 {
-  "name": "agendadada-backend",
+  "name": "appdada-backend",
   "version": "1.0.0",
-  "description": "Agenda familial partage - 100% Node.js natif, zéro dépendance (compatible OVH mutualisé sans SSH)",
+  "description": "App familiale partage - 100% Node.js natif, zéro dépendance (compatible OVH mutualisé sans SSH)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

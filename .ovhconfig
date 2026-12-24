@@ -1,6 +1,6 @@
 ; Configuration OVH pour hébergement mutualisé - application Node.js
 ; ⚠️ WORDPRESS SUR www.bonnier.fr : uploader ce fichier UNIQUEMENT dans le
-;    sous-dossier /agenda/ (racine du sous-domaine agenda.bonnier.fr),
+;    sous-dossier /app/ (racine du sous-domaine app.bonnier.fr),
 ;    jamais à la racine du FTP où se trouve WordPress (qui reste en PHP).
 
 app.engine=node

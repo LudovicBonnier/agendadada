@@ -1,4 +1,4 @@
-// Agenda Familial - serveur 100% Node.js natif (zéro dépendance npm)
+// App Familiale - serveur 100% Node.js natif (zéro dépendance npm)
 // Compatible hébergement mutualisé OVH (déploiement Git seul, sans npm install)
 const http = require('http');
 const fs = require('fs');
@@ -163,7 +163,7 @@ const server = http.createServer(async (req, res) => {
         if (net.family === 'IPv4' && !net.internal) localIP = net.address;
     return json(res, 200, {
       ics_url: `/ics/${u.ics_token}.ics`,
-      full_url: `https://agenda.bonnier.fr/ics/${u.ics_token}.ics`,
+      full_url: `https://app.bonnier.fr/ics/${u.ics_token}.ics`,
       name: u.name
     });
   }
@@ -174,10 +174,10 @@ const server = http.createServer(async (req, res) => {
     const u = db.prepare('SELECT * FROM users WHERE ics_token = ?').get(mm[1]);
     if (!u) { res.writeHead(404); return res.end('Calendrier introuvable'); }
     const events = db.getEventsForUser(u.id);
-    let ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Agenda Familial//FR','CALSCALE:GREGORIAN','METHOD:PUBLISH',
-      `X-WR-CALNAME:Agenda de ${escapeICS(u.name)}`,'X-WR-TIMEZONE:Europe/Paris','X-PUBLISHED-TTL:PT1H'];
+    let ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//App Familiale//FR','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+      `X-WR-CALNAME:App de ${escapeICS(u.name)}`,'X-WR-TIMEZONE:Europe/Paris','X-PUBLISHED-TTL:PT1H'];
     for (const ev of events) {
-      const lines = ['BEGIN:VEVENT', `UID:${ev.id}@agenda-familial`, `DTSTAMP:${toICSDateTime(new Date().toISOString())}`, 'SEQUENCE:0', 'STATUS:CONFIRMED'];
+      const lines = ['BEGIN:VEVENT', `UID:${ev.id}@app-familial`, `DTSTAMP:${toICSDateTime(new Date().toISOString())}`, 'SEQUENCE:0', 'STATUS:CONFIRMED'];
       if (ev.all_day) {
         const endEx = new Date(ev.end_time); endEx.setDate(endEx.getDate() + 1);
         const pad = n => String(n).padStart(2, '0');
@@ -209,5 +209,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`✅ AgendaDada démarré sur le port ${PORT}`);
+  console.log(`✅ AppDada démarré sur le port ${PORT}`);
 });
