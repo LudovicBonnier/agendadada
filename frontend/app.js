@@ -309,7 +309,10 @@ async function openAdmin() {
         <option value="parent" ${u.role==='parent'?'selected':''}>Parent</option>
         <option value="enfant" ${u.role==='enfant'?'selected':''}>Enfant</option>
       </select></td>
-      <td><input type="password" placeholder="Nouveau MDP" data-field="password" data-id="${u.id}" class="admin-input admin-pwd"></td>
+      <td><input type="password" placeholder="Nouveau MDP" data-field="password" data-id="${u.id}" class="admin-input admin-pwd">
+          <input type="password" placeholder="Confirmer" data-field="password2" data-id="${u.id}" class="admin-input admin-pwd2">
+          <button class="mini-btn admin-save-pwd" data-id="${u.id}" title="Enregistrer le mot de passe">💾</button>
+          <span class="pwd-msg" data-id="${u.id}"></span></td>
       <td><button class="mini-btn admin-del" data-id="${u.id}" ${u.id===currentUser.id?'disabled':''}>🗑</button></td>
     `;
     tbody.appendChild(tr);
@@ -329,10 +332,17 @@ async function openAdmin() {
       inp.value = inp.defaultValue;
     }
   }));
-  $$('.admin-pwd').forEach(inp => inp.addEventListener('change', async () => {
-    if (!inp.value) return;
-    await api(`/api/admin/users/${inp.dataset.id}`, { method: 'PUT', body: JSON.stringify({ password: inp.value }) });
-    inp.value = ''; inp.placeholder = '✓ changé';
+  $$('.admin-save-pwd').forEach(btn => btn.addEventListener('click', async () => {
+    const id = btn.dataset.id;
+    const p1 = document.querySelector(`.admin-pwd[data-id="${id}"]`).value;
+    const p2 = document.querySelector(`.admin-pwd2[data-id="${id}"]`).value;
+    const msg = document.querySelector(`.pwd-msg[data-id="${id}"]`);
+    if (!p1) { msg.textContent = '⚠ vide'; msg.style.color = '#e74c3c'; return; }
+    if (p1 !== p2) { msg.textContent = '⚠ MDP différents'; msg.style.color = '#e74c3c'; return; }
+    await api(`/api/admin/users/${id}`, { method: 'PUT', body: JSON.stringify({ password: p1 }) });
+    msg.textContent = '✅ enregistré'; msg.style.color = '#22c55e';
+    document.querySelector(`.admin-pwd[data-id="${id}"]`).value = '';
+    document.querySelector(`.admin-pwd2[data-id="${id}"]`).value = '';
   }));
   $$('.admin-role').forEach(sel => sel.addEventListener('change', async () => {
     await api(`/api/admin/users/${sel.dataset.id}`, { method: 'PUT', body: JSON.stringify({ role: sel.value }) });
@@ -349,12 +359,16 @@ async function openAdmin() {
 
 async function addUser(e) {
   e.preventDefault();
+  const errEl = $('#add-user-error');
+  errEl.textContent = '';
+  const p1 = $('#new-password').value, p2 = $('#new-password2').value;
+  if (p1 !== p2) { errEl.textContent = '⚠ Les deux mots de passe doivent être identiques'; return; }
   await api('/api/register', {
     method: 'POST',
     body: JSON.stringify({
       name: $('#new-name').value,
       email: $('#new-email').value,
-      password: $('#new-password').value,
+      password: p1,
       role: $('#new-role').value,
       color: $('#new-color').value
     })
