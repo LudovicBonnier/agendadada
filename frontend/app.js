@@ -64,11 +64,9 @@ function logout() {
 async function showApp() {
   $('#login-page').classList.add('hidden');
   $('#app').classList.remove('hidden');
-  // Badge utilisateur avec sa couleur
+  // Badge utilisateur (menu profil)
   const badge = $('#user-badge');
-  badge.textContent = currentUser.name;
-  badge.style.background = currentUser.color + '33';
-  badge.style.color = currentUser.color;
+  badge.title = currentUser.name + ' (' + currentUser.role + ') — clic pour le thème';
   badge.style.border = `1px solid ${currentUser.color}`;
   // Admin voit la section admin
   if (currentUser.role === 'admin') $('#admin-section').classList.remove('hidden');
@@ -496,7 +494,35 @@ async function copyIcsLink() {
 }
 
 // ===== Événements UI =====
+// ===== Thème (sombre / clair / système) =====
+function applyTheme(t) {
+  if (t === 'system') {
+    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  } else {
+    document.documentElement.dataset.theme = t;
+  }
+}
+function initTheme() {
+  const t = localStorage.getItem('appdada_theme') || 'dark';
+  applyTheme(t);
+  const sel = $('#theme-select'); if (sel) sel.value = t;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  initTheme();
+  // menu profil
+  const badge = $('#user-badge'), dd = $('#profile-dropdown');
+  if (badge && dd) badge.addEventListener('click', e => { e.stopPropagation(); dd.classList.toggle('hidden'); });
+  document.addEventListener('click', () => dd && dd.classList.add('hidden'));
+  $('#theme-select')?.addEventListener('change', e => {
+    localStorage.setItem('appdada_theme', e.target.value);
+    applyTheme(e.target.value);
+  });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if ((localStorage.getItem('appdada_theme') || 'dark') === 'system') applyTheme('system');
+  });
+
   if (token && currentUser) showApp();
 
   $('#login-form').addEventListener('submit', async e => {
@@ -507,7 +533,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   $('#logout-btn').addEventListener('click', logout);
-  $('#menu-toggle').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 
   $('#today-btn').addEventListener('click', () => {
     currentDate = new Date();
