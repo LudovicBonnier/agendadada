@@ -1,0 +1,49 @@
+name: Build APK Android (AppDada)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # permet de lancer à la main depuis l'onglet Actions
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Java 17 (JDK)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Installer Capacitor
+        run: |
+          npm install -g @capacitor/cli
+          npm install @capacitor/core @capacitor/android
+
+      - name: Générer le projet Android + sync
+        run: |
+          npx cap add android || true
+          npx cap sync android
+
+      - name: Build APK debug (signé automatiquement, installable)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Publier l'APK en artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: appdada-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

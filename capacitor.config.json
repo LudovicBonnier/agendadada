@@ -1,0 +1,15 @@
+{
+  "appId": "fr.bonnier.appdada",
+  "appName": "AppDada",
+  "webDir": "frontend",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://appdada.bonnier.fr:7443",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}
