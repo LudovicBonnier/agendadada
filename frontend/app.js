@@ -513,7 +513,10 @@ document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   // menu profil
   const badge = $('#user-badge'), dd = $('#profile-dropdown');
-  if (badge && dd) badge.addEventListener('click', e => { e.stopPropagation(); dd.classList.toggle('hidden'); });
+  if (badge && dd) {
+    badge.addEventListener('click', e => { e.stopPropagation(); dd.classList.toggle('hidden'); });
+    dd.addEventListener('click', e => e.stopPropagation()); // ne pas fermer quand on clique dans le menu
+  }
   document.addEventListener('click', () => dd && dd.classList.add('hidden'));
   $('#theme-select')?.addEventListener('change', e => {
     localStorage.setItem('appdada_theme', e.target.value);
