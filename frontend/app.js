@@ -72,6 +72,11 @@ async function showApp() {
   badge.style.border = `1px solid ${currentUser.color}`;
   // Admin voit la section admin
   if (currentUser.role === 'admin') $('#admin-section').classList.remove('hidden');
+  // Charge les réglages (zone scolaire)
+  try {
+    const s = await api('/api/settings');
+    if (s.school_zone) { schoolZone = s.school_zone; const sel = $('#school-zone'); if (sel) sel.value = s.school_zone; const lbl = $('#holiday-zone-label'); if (lbl) lbl.textContent = 'Fériés & vacances Zone ' + s.school_zone; }
+  } catch {}
   await loadMembers();
   renderSidebar();
   await loadEvents();
@@ -535,6 +540,15 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#btn-admin').addEventListener('click', openAdmin);
   $('#files-only-obsolete').addEventListener('change', renderAdminFiles);
   $('#chk-holidays').addEventListener('change', e => { showHolidays = e.target.checked; renderCalendar(); });
+  $('#btn-save-zone').addEventListener('click', async () => {
+    const z = $('#school-zone').value;
+    await api('/api/settings', { method: 'PUT', body: JSON.stringify({ school_zone: z }) });
+    schoolZone = z;
+    const lbl = $('#holiday-zone-label'); if (lbl) lbl.textContent = 'Fériés & vacances Zone ' + z;
+    $('#zone-msg').textContent = '✅ Zone ' + z + ' enregistrée';
+    renderCalendar();
+    setTimeout(() => $('#zone-msg').textContent = '', 2500);
+  });
   $('#add-user-form').addEventListener('submit', addUser);
   $('#btn-ics').addEventListener('click', copyIcsLink);
 });

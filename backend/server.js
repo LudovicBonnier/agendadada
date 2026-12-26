@@ -89,6 +89,16 @@ const server = http.createServer(async (req, res) => {
   const protectedRoutes = p.startsWith('/api/') || p.startsWith('/ics/');
   if (p.startsWith('/api/') && !user && p !== '/api/login' && p !== '/api/register') return json(res, 401, { error: 'Non authentifié' });
 
+  if (p === '/api/settings' && m === 'GET') {
+    return json(res, 200, db.getSettings());
+  }
+  if (p === '/api/settings' && m === 'PUT') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    const b = await readBody(req);
+    if (b.school_zone) db.setSetting('school_zone', b.school_zone);
+    return json(res, 200, db.getSettings());
+  }
+
   if (p === '/api/members' && m === 'GET') {
     return json(res, 200, db.prepare('SELECT id, name, email, role, color FROM users ORDER BY role, name').all());
   }

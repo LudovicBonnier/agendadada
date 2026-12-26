@@ -62,7 +62,7 @@
         <div class="sidebar-section">
           <h3>📅 Jours fériés & vacances</h3>
           <ul class="cal-list">
-            <li id="li-holidays"><span class="cal-dot" style="background:#8899aa"></span> Zone A (Saint-Étienne) <input type="checkbox" class="cal-check" id="chk-holidays"></li>
+            <li id="li-holidays"><span class="cal-dot" style="background:#8899aa"></span> <span id="holiday-zone-label">Jours fériés & vacances</span> <input type="checkbox" class="cal-check" id="chk-holidays"></li>
           </ul>
         </div>
 
@@ -161,6 +161,18 @@
         </div>
       </div>
       <div class="admin-body">
+        <h3>⚙️ Réglages</h3>
+        <div class="add-user-form">
+          <label style="font-size:.85rem;color:var(--text-dim)">Zone vacances scolaires
+            <select id="school-zone">
+              <option value="A">Zone A (Grenoble / Saint-Étienne)</option>
+              <option value="B">Zone B (Lyon, Marseille...)</option>
+              <option value="C">Zone C (Paris...)</option>
+            </select>
+          </label>
+          <button id="btn-save-zone" class="btn-primary">💾 Enregistrer la zone</button>
+          <span id="zone-msg"></span>
+        </div>
         <h3>Membres</h3>
         <table class="admin-table">
           <thead><tr><th>Couleur</th><th>Nom</th><th>Email</th><th>Rôle</th><th>Mot de passe</th><th>Actions</th></tr></thead>

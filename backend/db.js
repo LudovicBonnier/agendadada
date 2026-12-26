@@ -10,9 +10,9 @@ const TMP_FILE = DATA_FILE + '.tmp';
 function load() {
   if (fs.existsSync(DATA_FILE)) {
     try { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
-    catch { return { users: [], events: [], event_members: [] }; }
+    catch { return { users: [], events: [], event_members: [], settings: { school_zone: 'A' } }; }
   }
-  return { users: [], events: [], event_members: [] };
+  return { users: [], events: [], event_members: [], settings: { school_zone: 'A' } };
 }
 
 // Écriture atomique : .tmp puis rename (pas de corruption si crash)
@@ -51,6 +51,8 @@ if (db.users.length === 0) {
 module.exports = {
   _data: db,
   _save: () => save(db),
+  getSettings() { return db.settings || { school_zone: 'A' }; },
+  setSetting(key, value) { if (!db.settings) db.settings = {}; db.settings[key] = value; save(db); },
   prepare(sql) {
     return {
       get: (...params) => {
