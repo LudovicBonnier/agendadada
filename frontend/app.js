@@ -407,6 +407,36 @@ async function openAdmin() {
     renderSidebar();
   }));
   $('#admin-modal').classList.remove('hidden');
+  renderAdminFiles();
+}
+
+// --- Vue globale des documents (admin) ---
+async function renderAdminFiles() {
+  const tbody = $('#admin-files-body');
+  tbody.innerHTML = '<tr><td colspan="6">Chargement…</td></tr>';
+  let files = [];
+  try { files = await api('/api/admin/files'); } catch { tbody.innerHTML = '<tr><td colspan="6">Erreur de chargement</td></tr>'; return; }
+  const onlyObs = $('#files-only-obsolete').checked;
+  const list = onlyObs ? files.filter(f => f.past) : files;
+  if (!list.length) { tbody.innerHTML = '<tr><td colspan="6">Aucun document</td></tr>'; return; }
+  tbody.innerHTML = '';
+  for (const f of list) {
+    const tr = document.createElement('tr');
+    if (f.past) tr.classList.add('file-obsolete');
+    tr.innerHTML = `
+      <td><a href="/api/events/${f.event_id}/files/${encodeURIComponent(f.name)}" target="_blank">📄 ${f.name}</a></td>
+      <td>${f.event_title}</td>
+      <td>${new Date(f.event_start).toLocaleDateString('fr-FR')}</td>
+      <td>${(f.size/1024).toFixed(0)} Ko</td>
+      <td>${f.uploaded_by}</td>
+      <td><button class="mini-btn file-del-admin" data-ev="${f.event_id}" data-name="${f.name}">🗑</button></td>`;
+    tbody.appendChild(tr);
+  }
+  tbody.querySelectorAll('.file-del-admin').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('Supprimer ce document ?')) return;
+    await api(`/api/events/${b.dataset.ev}/files/${encodeURIComponent(b.dataset.name)}`, { method: 'DELETE' });
+    renderAdminFiles();
+  }));
 }
 
 async function addUser(e) {
@@ -492,6 +522,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); }));
 
   $('#btn-admin').addEventListener('click', openAdmin);
+  $('#files-only-obsolete').addEventListener('change', renderAdminFiles);
   $('#add-user-form').addEventListener('submit', addUser);
   $('#btn-ics').addEventListener('click', copyIcsLink);
 });

@@ -179,6 +179,20 @@ const server = http.createServer(async (req, res) => {
     if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
     return json(res, 200, db.prepare('SELECT id, name, email, role, color, ics_token FROM users').all());
   }
+
+  // Liste globale des documents (admin) avec flag "passé"
+  if (p === '/api/admin/files' && m === 'GET') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    const now = new Date().toISOString();
+    const out = [];
+    for (const e of db.getEventsWithMembers()) {
+      for (const f of (e.files || [])) {
+        out.push({ ...f, event_id: e.id, event_title: e.title, event_start: e.start_time, past: e.end_time < now });
+      }
+    }
+    out.sort((a, b) => (a.past === b.past) ? b.at.localeCompare(a.at) : (a.past ? 1 : -1));
+    return json(res, 200, out);
+  }
   mm = p.match(/^\/api\/admin\/users\/([a-f0-9-]+)$/);
   if (mm && m === 'PUT') {
     if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
