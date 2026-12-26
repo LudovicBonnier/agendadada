@@ -8,6 +8,9 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # nécessaire pour publier la Release avec l'APK
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
