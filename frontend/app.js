@@ -296,6 +296,7 @@ async function deleteEvent() {
 // ===== Admin =====
 async function openAdmin() {
   const users = await api('/api/admin/users');
+  window.usersCache = users;
   const tbody = $('#admin-users-body');
   tbody.innerHTML = '';
   users.forEach(u => {
@@ -318,6 +319,27 @@ async function openAdmin() {
     tbody.appendChild(tr);
   });
   // Écouteurs
+  // Bouton global "Enregistrer" : sauvegarde couleur/nom/email/rôle de toutes les lignes
+  $('#btn-save-all').addEventListener('click', async () => {
+    const btn = $('#btn-save-all');
+    btn.textContent = '⏳...'; btn.disabled = true;
+    let ok = 0, err = 0;
+    for (const u of (window.usersCache || [])) {
+      const id = u.id;
+      const name = document.querySelector(`.admin-name[data-id="${id}"]`)?.value;
+      const email = document.querySelector(`.admin-email[data-id="${id}"]`)?.value;
+      const role = document.querySelector(`.admin-role[data-id="${id}"]`)?.value;
+      const color = document.querySelector(`.admin-color[data-id="${id}"]`)?.value;
+      try {
+        await api(`/api/admin/users/${id}`, { method: 'PUT', body: JSON.stringify({ name, email, role, color }) });
+        ok++;
+      } catch { err++; }
+    }
+    btn.textContent = err ? `⚠ ${ok} ok, ${err} erreurs` : `✅ ${ok} enregistrés`;
+    btn.disabled = false;
+    await loadMembers(); renderSidebar();
+    setTimeout(() => { btn.textContent = '💾 Enregistrer'; }, 2500);
+  });
   $$('.admin-color').forEach(inp => inp.addEventListener('change', async () => {
     await api(`/api/admin/users/${inp.dataset.id}`, { method: 'PUT', body: JSON.stringify({ color: inp.value }) });
   }));
