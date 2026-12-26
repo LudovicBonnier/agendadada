@@ -272,6 +272,21 @@ body {
 }
 .cal-event:hover { filter: brightness(1.15); }
 
+/* Jours fériés & vacances scolaires */
+.cal-holiday {
+  font-size: .62rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #8899aa33;
+  color: #aab;
+  border-left: 3px solid #8899aa;
+}
+.cal-vacances { background: #4f8ef722; color: #9db8e8; border-left-color: #4f8ef7; }
+
 /* ===== Modales ===== */
 .modal {
   position: fixed;

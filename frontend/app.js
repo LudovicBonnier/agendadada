@@ -5,6 +5,7 @@ let currentUser = JSON.parse(localStorage.getItem('app_user') || 'null');
 let allMembers = [];
 let allEvents = [];
 let visibleCalendars = new Set();
+let showHolidays = false;
 let currentDate = new Date(); // mois affiché
 let selectedDay = new Date();
 
@@ -166,6 +167,18 @@ function renderCalendar() {
       evEl.addEventListener('click', e => { e.stopPropagation(); openEventModal(ev); });
       cell.appendChild(evEl);
     });
+
+    // Jours fériés & vacances scolaires (Zone A)
+    if (showHolidays) {
+      const dayH = getHolidaysForMonth(year, month).find(h => h.date === dayStr);
+      if (dayH) {
+        const hEl = document.createElement('div');
+        hEl.className = 'cal-holiday' + (dayH.type === 'vacances' ? ' cal-vacances' : '');
+        hEl.textContent = dayH.type === 'ferie' ? '🏳️ ' + dayH.label : '🎒 ' + dayH.label;
+        hEl.title = dayH.label + (dayH.type === 'vacances' ? ' (vacances scolaires Zone A)' : ' (jour férié)');
+        cell.appendChild(hEl);
+      }
+    }
 
     cell.addEventListener('click', () => {
       selectedDay = new Date(cellDate);
@@ -521,6 +534,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('#btn-admin').addEventListener('click', openAdmin);
   $('#files-only-obsolete').addEventListener('change', renderAdminFiles);
+  $('#chk-holidays').addEventListener('change', e => { showHolidays = e.target.checked; renderCalendar(); });
   $('#add-user-form').addEventListener('submit', addUser);
   $('#btn-ics').addEventListener('click', copyIcsLink);
 });
