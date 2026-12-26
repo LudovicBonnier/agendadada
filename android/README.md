@@ -1,49 +1,30 @@
-# 📱 Application Android - Guide de build APK
+# 📱 Build de l'APK Android AppDada
 
-L'application Android est basée sur **Capacitor** (recommandé) qui encapsule la version web responsive dans une WebView native.
+L'app pointe vers **https://appdada.bonnier.fr:7443** (voir `capacitor.config.json`).
 
 ## Prérequis
 
-1. **Node.js** installé
-2. **Android Studio** installé avec le SDK Android
-3. **Java JDK 17**
+- **Android Studio** (avec SDK 34) + **JDK 17**
+- Node.js 22
 
-## Étapes de build
+## Build
 
 ```bash
-# 1. Installer les dépendances du backend
-cd backend
-npm install
-
-# 2. Installer Capacitor dans le dossier android
-cd ../android
+cd android
 npm init -y
 npm install @capacitor/core @capacitor/cli @capacitor/android
-
-# 3. Initialiser le projet Android
-npx cap add android
-
-# 4. Copier le frontend dans le projet Android
-npx cap copy android
-
-# 5. Ouvrir dans Android Studio
-npx cap open android
-
-# 6. Dans Android Studio : Build > Generate Signed Bundle / APK
-#    Choisir "APK", créer une clé de signature, puis Build
+npx cap add android          # crée le projet android/
+npx cap sync android         # copie le frontend + config
+npx cap open android         # ouvre Android Studio
 ```
 
-## Configuration importante
+Dans Android Studio : **Build → Generate Signed Bundle / APK → APK** → crée une clé de signature (keystore) → Build.
+L'APK est dans `android/app/build/outputs/apk/release/`.
 
-Dans `capacitor.config.json`, modifier l'URL du serveur :
+## Test rapide sans build : PWA
 
-- **Mode développement local** : `http://192.168.1.x:3000` (IP locale du PC qui héberge le backend)
-- **Mode production** : `https://app.votredomaine.fr` (si hébergé en ligne)
+Sur Android Chrome : ouvre `https://appdada.bonnier.fr:7443/` → menu ⋮ → **« Ajouter à l'écran d'accueil »** → l'app s'installe comme une vraie appli (icône, plein écran). Teste d'abord comme ça, puis fais l'APK si besoin.
 
-> ⚠️ Pour que l'APK fonctionne, le téléphone et le serveur doivent être sur le même réseau WiFi, ou le backend doit être hébergé en ligne (HTTPS obligatoire en production).
+## Note certificat
 
-## Alternative : PWA installable
-
-Sans APK, l'app est déjà installable comme application :
-- Sur Android Chrome : menu ⋮ > « Ajouter à l'écran d'accueil »
-- L'app apparaîtra alors comme une vraie appli avec icône
+Le certificat Let's Encrypt (acme.sh) couvre `appdada.bonnier.fr` sur n'importe quel port → l'APK en `https://...:7443` fonctionnera avec le cadenas vert 🔒 (Android accepte les ports personnalisés).
