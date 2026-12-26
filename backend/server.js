@@ -21,8 +21,40 @@ const sessions = {};
 
 function json(res, code, data) {
   const body = JSON.stringify(data);
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS' });
+  res.writeHead(code, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer'
+  });
   res.end(body);
+}
+
+// --- Hash mots de passe : sha256$sel$hash ---
+function hashPwd(pwd, sel) {
+  sel = sel || crypto.randomBytes(16).toString('hex');
+  return 'sha256$' + sel + '$' + crypto.createHash('sha256').update(sel + pwd).digest('hex');
+}
+function checkPwd(pwd, stored) {
+  if (typeof stored === 'string' && stored.startsWith('sha256$')) {
+    const parts = stored.split('$');
+    return crypto.createHash('sha256').update(parts[1] + pwd).digest('hex') === parts[2];
+  }
+  return stored === pwd; // ancien MDP en clair (sera re-hashé au login)
+}
+
+// --- Rate limit : 5 tentatives / 5 min par IP sur /api/login ---
+const loginAttempts = {};
+function rateLimitLogin(req, res, next) {
+  const ip = req.socket.remoteAddress;
+  const now = Date.now();
+  if (!loginAttempts[ip] || loginAttempts[ip].reset < now) loginAttempts[ip] = { count: 0, reset: now + 5 * 60 * 1000 };
+  loginAttempts[ip].count++;
+  if (loginAttempts[ip].count > 5) return json(res, 429, { error: 'Trop de tentatives, réessaie dans 5 min' });
+  next();
 }
 
 function readBody(req, limit = 15e6) {
@@ -67,9 +99,16 @@ const server = http.createServer(async (req, res) => {
 
   // ===== API =====
   if (p === '/api/login' && m === 'POST') {
+    rateLimitLogin(req, res, () => {});
+    if (res.headersSent) return;
     const { email, password } = await readBody(req);
-    const user = db.prepare('SELECT * FROM users WHERE email = ? AND password = ?').get(email, password);
-    if (!user) return json(res, 401, { error: 'Identifiants incorrects' });
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    if (!user || !checkPwd(password, user.password)) return json(res, 401, { error: 'Identifiants incorrects' });
+    // Migration : si l'ancien MDP était en clair, on le re-hash maintenant
+    if (typeof user.password === 'string' && !user.password.startsWith('sha256$')) {
+      db.prepare('UPDATE users SET name=?, email=?, role=?, color=?, password=? WHERE id=?')
+        .run(user.name, user.email, user.role, user.color, hashPwd(password), user.id);
+    }
     const token = crypto.randomUUID();
     sessions[token] = user.id;
     return json(res, 200, { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color } });
@@ -80,7 +119,7 @@ const server = http.createServer(async (req, res) => {
     if (db.prepare('SELECT id FROM users WHERE email = ?').get(b.email)) return json(res, 409, { error: 'Email déjà utilisé' });
     const id = crypto.randomUUID();
     db.prepare('INSERT INTO users (id, name, email, password, role, color, ics_token) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(id, b.name, b.email, b.password, b.role || 'enfant', b.color || '#3b82f6', crypto.randomUUID() + crypto.randomUUID());
+      .run(id, b.name, b.email, hashPwd(b.password), b.role || 'enfant', b.color || '#3b82f6', crypto.randomUUID() + crypto.randomUUID());
     return json(res, 201, { id, name: b.name, email: b.email, role: b.role, color: b.color });
   }
 
@@ -212,7 +251,7 @@ const server = http.createServer(async (req, res) => {
     if (b.email && b.email !== u.email && db.prepare('SELECT id FROM users WHERE email = ?').get(b.email))
       return json(res, 409, { error: 'Cet email est déjà utilisé par un autre membre' });
     db.prepare('UPDATE users SET name=?, email=?, role=?, color=?, password=COALESCE(?, password) WHERE id=?')
-      .run(b.name || u.name, b.email || u.email, b.role || u.role, b.color || u.color, b.password || null, mm[1]);
+      .run(b.name || u.name, b.email || u.email, b.role || u.role, b.color || u.color, b.password ? hashPwd(b.password) : null, mm[1]);
     return json(res, 200, { success: true });
   }
   if (mm && m === 'DELETE') {
