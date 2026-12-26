@@ -1,6 +1,6 @@
 {
-  "name": "App Familiale",
-  "short_name": "App",
+  "name": "Appdada",
+  "short_name": "Appdada",
   "description": "App partagé pour la famille Bonnier",
   "start_url": "/",
   "display": "standalone",
