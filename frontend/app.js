@@ -90,16 +90,14 @@ function renderSidebar() {
   allMembers.forEach(m => {
     const li = document.createElement('li');
     li.innerHTML = `<span class="cal-dot" style="background:${m.color}"></span> ${m.name} <input type="checkbox" class="cal-check" ${visibleCalendars.has(m.id)?'checked':''} data-id="${m.id}">`;
-    li.querySelector('input').addEventListener('change', e => {
-      e.stopPropagation();
-      if (e.target.checked) visibleCalendars.add(m.id); else visibleCalendars.delete(m.id);
+    const cb = li.querySelector('input');
+    cb.addEventListener('change', () => {
+      if (cb.checked) visibleCalendars.add(m.id); else visibleCalendars.delete(m.id);
       renderCalendar();
     });
-    li.addEventListener('click', () => {
-      // Bascule exclusive sur ce calendrier
-      visibleCalendars = new Set([m.id]);
-      renderSidebar();
-      renderCalendar();
+    // clic sur la ligne = coche/décoche la case (multi-sélection)
+    li.addEventListener('click', (e) => {
+      if (e.target !== cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); }
     });
     myList.appendChild(li);
   });
