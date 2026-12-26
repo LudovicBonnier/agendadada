@@ -289,10 +289,13 @@ body {
   width: 100%;
   max-width: 480px;
   max-height: 90vh;
-  overflow-y: auto;
+  overflow: auto;
+  resize: both;              /* redimensionnable à la souris */
+  min-width: 340px;
+  min-height: 240px;
   box-shadow: 0 12px 48px rgba(0,0,0,.5);
 }
-.modal-wide { max-width: 640px; }
+.modal-wide { max-width: 760px; width: 90vw; }
 .modal-header {
   display: flex;
   justify-content: space-between;
