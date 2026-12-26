@@ -25,13 +25,16 @@ function json(res, code, data) {
   res.end(body);
 }
 
-function readBody(req) {
+function readBody(req, limit = 15e6) {
   return new Promise((resolve) => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > 1e6) req.destroy(); });
+    req.on('data', c => { data += c; if (data.length > limit) req.destroy(); });
     req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); } });
   });
 }
+
+const UPLOADS = path.join(__dirname, 'uploads');
+fs.mkdirSync(UPLOADS, { recursive: true });
 
 function auth(req) {
   const h = req.headers['authorization'] || '';
@@ -108,6 +111,47 @@ const server = http.createServer(async (req, res) => {
   }
 
   let mm = p.match(/^\/api\/events\/([a-f0-9-]+)$/);
+
+  // --- Pièces jointes d'un événement ---
+  let fm = p.match(/^\/api\/events\/([a-f0-9-]+)\/files$/);
+  if (fm && m === 'POST') { // upload (JSON base64)
+    const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(fm[1]);
+    if (!ev) return json(res, 404, { error: 'Événement introuvable' });
+    if (user.role !== 'admin' && ev.created_by !== user.id) return json(res, 403, { error: 'Droits insuffisants' });
+    const b = await readBody(req);
+    if (!b.name || !b.data) return json(res, 400, { error: 'name et data requis' });
+    const safeName = String(b.name).replace(/[^\p{L}\p{N}._-]/gu, '_').slice(0, 120);
+    const dir = path.join(UPLOADS, fm[1]);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, safeName), Buffer.from(b.data, 'base64'));
+    if (!ev.files) ev.files = [];
+    ev.files.push({ name: safeName, size: Buffer.from(b.data, 'base64').length, uploaded_by: user.name, at: new Date().toISOString() });
+    db.prepare('UPDATE events SET title=?, description=?, start_time=?, end_time=?, all_day=?, location=? WHERE id=?')
+      .run(ev.title, ev.description, ev.start_time, ev.end_time, ev.all_day, ev.location, fm[1]);
+    // persistance du champ files via db interne
+    db._data.events.find(e => e.id === fm[1]).files = ev.files; db._save();
+    return json(res, 201, ev.files);
+  }
+  fm = p.match(/^\/api\/events\/([a-f0-9-]+)\/files\/(.+)$/);
+  if (fm && m === 'GET') { // téléchargement
+    const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(fm[1]);
+    if (!ev) return json(res, 404, { error: 'Événement introuvable' });
+    const fpath = path.join(UPLOADS, fm[1], decodeURIComponent(fm[2]));
+    if (!fpath.startsWith(UPLOADS) || !fs.existsSync(fpath)) return json(res, 404, { error: 'Fichier introuvable' });
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${fm[2]}"` });
+    return fs.createReadStream(fpath).pipe(res);
+  }
+  if (fm && m === 'DELETE') {
+    const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(fm[1]);
+    if (!ev) return json(res, 404, { error: 'Événement introuvable' });
+    if (user.role !== 'admin' && ev.created_by !== user.id) return json(res, 403, { error: 'Droits insuffisants' });
+    const name = decodeURIComponent(fm[2]);
+    try { fs.unlinkSync(path.join(UPLOADS, fm[1], name)); } catch {}
+    const e2 = db._data.events.find(e => e.id === fm[1]);
+    e2.files = (e2.files || []).filter(f => f.name !== name); db._save();
+    return json(res, 200, { success: true });
+  }
+
   if (mm && m === 'PUT') {
     const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(mm[1]);
     if (!ev) return json(res, 404, { error: 'Événement introuvable' });

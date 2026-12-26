@@ -259,8 +259,38 @@ function openEventModal(event, date) {
   });
 
   $('#btn-delete-event').classList.toggle('hidden', !event);
+  renderEventFiles(event);
   modal.classList.remove('hidden');
 }
+
+// --- Pièces jointes ---
+function renderEventFiles(event) {
+  const ul = $('#event-files-list');
+  ul.innerHTML = '';
+  (event?.files || []).forEach(f => {
+    const li = document.createElement('li');
+    li.innerHTML = `<a href="/api/events/${event.id}/files/${encodeURIComponent(f.name)}" target="_blank">📄 ${f.name}</a> <small>(${(f.size/1024).toFixed(0)} Ko, par ${f.uploaded_by})</small> <button class="mini-btn file-del" data-name="${f.name}">🗑</button>`;
+    ul.appendChild(li);
+  });
+  ul.querySelectorAll('.file-del').forEach(b => b.addEventListener('click', async () => {
+    await api(`/api/events/${event.id}/files/${encodeURIComponent(b.dataset.name)}`, { method: 'DELETE' });
+    await loadEvents(); renderCalendar();
+    const ev = allEvents.find(e => e.id === event.id);
+    renderEventFiles(ev);
+  }));
+}
+
+$('#event-files').addEventListener('change', async (e) => {
+  const id = $('#event-id').value;
+  if (!id) { alert('Enregistre d\'abord l\'événement, puis ajoute les documents.'); e.target.value=''; return; }
+  for (const file of e.target.files) {
+    const data = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(file); });
+    await api(`/api/events/${id}/files`, { method: 'POST', body: JSON.stringify({ name: file.name, data }) });
+  }
+  e.target.value = '';
+  await loadEvents(); renderCalendar();
+  renderEventFiles(allEvents.find(ev => ev.id === id));
+});
 
 async function saveEvent(e) {
   e.preventDefault();

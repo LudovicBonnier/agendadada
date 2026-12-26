@@ -49,6 +49,8 @@ if (db.users.length === 0) {
 }
 
 module.exports = {
+  _data: db,
+  _save: () => save(db),
   prepare(sql) {
     return {
       get: (...params) => {
@@ -90,7 +92,7 @@ module.exports = {
       .map(e => {
         const creator = db.users.find(u => u.id === e.created_by);
         const members = db.event_members.filter(em => em.event_id === e.id).map(em => db.users.find(u => u.id === em.user_id)).filter(Boolean).map(u => ({ id: u.id, name: u.name, color: u.color }));
-        return { ...e, creator_name: creator?.name, creator_color: creator?.color, members };
+        return { ...e, creator_name: creator?.name, creator_color: creator?.color, files: e.files || [], members };
       });
   },
   getEventsForUser(userId) {
