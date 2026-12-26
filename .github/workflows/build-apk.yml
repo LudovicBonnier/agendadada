@@ -25,7 +25,7 @@ jobs:
           java-version: 17
 
       - name: Android SDK + licenses
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
       - name: Accepter les licences SDK
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
