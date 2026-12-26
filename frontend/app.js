@@ -161,11 +161,10 @@ function renderCalendar() {
     dayEvents.forEach(ev => {
       const evEl = document.createElement('div');
       evEl.className = 'cal-event';
-      // Couleur du premier participant visible
-      const visMember = ev.members.find(m => visibleCalendars.has(m.id));
-      evEl.style.background = visMember ? visMember.color : '#666';
+      // Couleur = toujours celle du propriétaire (créateur) de l'événement
+      evEl.style.background = ev.creator_color || '#666';
       evEl.textContent = `${ev.all_day ? '' : fmtTime(ev.start_time) + ' '}${ev.title}`;
-      evEl.title = `${ev.title}\n${fmtTime(ev.start_time)} - ${fmtTime(ev.end_time)}\nParticipants: ${ev.members.map(m=>m.name).join(', ')}`;
+      evEl.title = `${ev.title}\n${fmtTime(ev.start_time)} - ${fmtTime(ev.end_time)}\nPropriétaire: ${ev.creator_name}\nParticipants: ${ev.members.map(m=>m.name).join(', ')}`;
       evEl.addEventListener('click', e => { e.stopPropagation(); openEventModal(ev); });
       cell.appendChild(evEl);
     });
@@ -226,6 +225,7 @@ function openEventModal(event, date) {
   const modal = $('#event-modal');
   $('#modal-title').textContent = event ? 'Modifier l\'événement' : 'Nouvel événement';
   $('#event-id').value = event ? event.id : '';
+  $('#event-owner').value = event ? (event.creator_name || '') : currentUser.name;
   $('#event-title').value = event ? event.title : '';
   $('#event-desc').value = event ? (event.description || '') : '';
   $('#event-location').value = event ? (event.location || '') : '';
