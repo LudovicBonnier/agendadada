@@ -694,6 +694,26 @@ async function openAdmin() {
         } catch { err++; }
       }
     }
+    // Réglages généraux (zone scolaire, URL publique, SMTP) — onglet Réglages
+    const zoneSel = $('#school-zone');
+    if (zoneSel) {
+      try {
+        const body = { school_zone: zoneSel.value };
+        const pub = $('#set-public-url'); if (pub) body.public_url = pub.value;
+        const host = $('#set-smtp-host'); if (host) body.smtp_host = host.value;
+        const port = $('#set-smtp-port'); if (port) body.smtp_port = port.value;
+        const sec = $('#set-smtp-secure'); if (sec) body.smtp_secure = sec.value;
+        const user = $('#set-smtp-user'); if (user) body.smtp_user = user.value;
+        const from = $('#set-smtp-from'); if (from) body.smtp_from = from.value;
+        const pass = $('#set-smtp-pass'); if (pass && pass.value) body.smtp_pass = pass.value;
+        await api('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
+        schoolZone = zoneSel.value;
+        const lbl = $('#holiday-zone-label'); if (lbl) lbl.textContent = 'Fériés & vacances Zone ' + schoolZone;
+        if (pass) pass.value = '';
+        renderCalendar();
+        ok++;
+      } catch { err++; }
+    }
     btn.textContent = err ? `⚠ ${ok} ok, ${err} erreurs` : `✅ ${ok} enregistrés`;
     await loadMembers(); renderSidebar();
     setTimeout(() => { btn.textContent = '💾 Enregistrer'; btn.disabled = true; }, 2500);
@@ -1090,24 +1110,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) { msg.textContent = err.message; }
   });
 
-  // Réglages SMTP (admin)
-  $('#btn-save-smtp').addEventListener('click', async () => {
-    const msg = $('#smtp-msg');
-    const body = {
-      public_url: $('#set-public-url').value,
-      smtp_host: $('#set-smtp-host').value,
-      smtp_port: $('#set-smtp-port').value,
-      smtp_secure: $('#set-smtp-secure').value,
-      smtp_user: $('#set-smtp-user').value,
-      smtp_from: $('#set-smtp-from').value
-    };
-    if ($('#set-smtp-pass').value) body.smtp_pass = $('#set-smtp-pass').value;
-    try {
-      await api('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
-      msg.textContent = '✅ Enregistré'; msg.style.color = '#22c55e';
-    } catch (e) { msg.textContent = '❌ ' + e.message; msg.style.color = '#e74c3c'; }
-    setTimeout(() => msg.textContent = '', 3000);
-  });
+  // Les réglages (zone + SMTP) sont sauvegardés par le bouton global "Enregistrer"
   $('#btn-mail-test').addEventListener('click', async () => {
     const msg = $('#smtp-msg');
     msg.textContent = 'Envoi…'; msg.style.color = 'var(--text-dim)';
@@ -1228,15 +1231,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('#files-only-obsolete').addEventListener('change', renderAdminFiles);
   $('#chk-holidays').addEventListener('change', e => { showHolidays = e.target.checked; renderCalendar(); });
-  $('#btn-save-zone').addEventListener('click', async () => {
-    const z = $('#school-zone').value;
-    await api('/api/settings', { method: 'PUT', body: JSON.stringify({ school_zone: z }) });
-    schoolZone = z;
-    const lbl = $('#holiday-zone-label'); if (lbl) lbl.textContent = 'Fériés & vacances Zone ' + z;
-    $('#zone-msg').textContent = '✅ Zone ' + z + ' enregistrée';
-    renderCalendar();
-    setTimeout(() => $('#zone-msg').textContent = '', 2500);
-  });
+  // La zone scolaire est sauvegardée par le bouton global "Enregistrer"
   $('#add-user-form').addEventListener('submit', addUser);
   $('#add-cat-form').addEventListener('submit', async (e) => {
     e.preventDefault();
