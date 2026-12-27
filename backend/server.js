@@ -761,7 +761,10 @@ const server = http.createServer(async (req, res) => {
   if (!filePath.startsWith(FRONTEND)) { res.writeHead(403); return res.end(); }
   fs.readFile(filePath, (err, content) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' });
+    const ext = path.extname(filePath);
+    // HTML/JS/CSS : jamais en cache (évite les vieux scripts dans la WebView Android)
+    const cc = /\.(html|js|css)$/.test(ext) ? 'no-cache, must-revalidate' : 'public, max-age=3600';
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cc });
     res.end(content);
   });
 });
