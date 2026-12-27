@@ -50,7 +50,7 @@ node -v   # vérifier v22+
 
 ```bash
 # Cloner le repo GitHub
-git clone https://github.com/LudovicBonnier/appdada.git /var/www/appdada
+git clone https://github.com/<ton-compte-github>/appdada.git /var/www/appdada
 cd /var/www/appdada/backend
 npm install --production
 
@@ -79,7 +79,7 @@ certbot --nginx -d app.bonnier.fr
 ## 7️⃣ Vérifier
 
 - `https://app.bonnier.fr` → la page de connexion s'affiche
-- Se connecter avec `ludovic@famille.local` (lien magique reçu par email)
+- Se connecter avec `admin@famille.local` (lien magique reçu par email)
 - Cliquer sur **« Copier le lien iCal »** → l'URL est maintenant `https://app.bonnier.fr/ics/....ics`
 - L'ajouter dans Outlook : *Ajouter un calendrier > S'abonner à partir du web*
 
@@ -100,7 +100,7 @@ cd /var/www/appdada && git pull origin main && cd backend && npm install --produ
 # Pare-feu : autoriser seulement SSH, HTTP, HTTPS
 ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable
 
-# Changer les mots de passe par défaut dans l'admin de l'appli (admin Ludovic)
+# Se connecter via lien magique dans l'admin de l'appli
 # ou éditer backend/data.json sur le serveur
 ```
 

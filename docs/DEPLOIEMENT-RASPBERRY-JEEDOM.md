@@ -22,7 +22,7 @@ node -v   # v22.x ✅
 sudo mkdir -p /opt/appdada
 sudo chown pi:pi /opt/appdada
 cd /opt/appdada
-git clone https://github.com/LudovicBonnier/agendadada.git .
+git clone https://github.com/<ton-compte-github>/agendadada.git .
 # ou : copie manuelle du ZIP du repo
 # PAS de npm install : backend 100% Node.js natif (zéro dépendance)
 ls backend/server.js   # ✅ présent

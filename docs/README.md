@@ -17,9 +17,9 @@ Application web responsive + APK Android + intégration Outlook/Google Calendar 
 
 | Rôle | Email | Connexion | Couleur |
 |---|---|---|---|
-| Admin | `ludovic@famille.local` | Lien magique envoyé par email | 🟠 Orange |
-| Parent | `yula@famille.local` | Lien magique envoyé par email | 🔴 Rouge |
-| Parent | `audrey@famille.local` | Lien magique envoyé par email | 🟢 Vert |
+| Admin | `admin@famille.local` | Lien magique envoyé par email | 🟠 Orange |
+| Parent | `parent1@famille.local` | Lien magique envoyé par email | 🔴 Rouge |
+| Parent | `parent2@famille.local` | Lien magique envoyé par email | 🟢 Vert |
 | Enfant | `enfant@famille.local` | Lien magique envoyé par email | 🔵 Bleu |
 
 ## 🚀 Démarrage rapide

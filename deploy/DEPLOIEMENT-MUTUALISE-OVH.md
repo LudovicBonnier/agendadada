@@ -26,7 +26,7 @@ Dans le manager OVH : **Web Cloud > Hébergements web > bonnier.fr**
 
 **Méthode recommandée sans SSH — FTP manuel avec FileZilla (gratuit)** :
 
-1. Télécharger le repo : GitHub → `LudovicBonnier/appdada` → **Code (vert) → Download ZIP** → dézipper
+1. Télécharger le repo : GitHub → ` <ton-compte-github>/appdada` → **Code (vert) → Download ZIP** → dézipper
 2. FileZilla → connecte-toi au FTP de l'hébergement (identifiants dans l'onglet **FTP-SSH**, partie FTP — l'offre Perso a FTP même sans SSH)
    - Hôte : `ftp.cluster114.hosting.ovh.net` (ou l'hôte indiqué), utilisateur = login FTP, port 21
 3. Côté distant, aller dans **`app/`** (le dossier racine du site app)
@@ -40,7 +40,7 @@ app/
 ├── android/  deploy/  docs/  README.md  .gitignore
 ```
 
-**Alternative si tu rends le repo GitHub public** : dans « Mes sites » > app > **Git**, mets `https://github.com/LudovicBonnier/appdada.git` + branche `main` → OVH clone tout seul. ⚠️ Le repo public expose le code source (pas les données — `data.json` est exclu du repo).
+**Alternative si tu rends le repo GitHub public** : dans « Mes sites » > app > **Git**, mets `https://github.com/<ton-compte-github>/appdada.git` + branche `main` → OVH clone tout seul. ⚠️ Le repo public expose le code source (pas les données — `data.json` est exclu du repo).
 
 ## 4️⃣ Vérifier le moteur Node sur le sous-domaine
 
@@ -52,7 +52,7 @@ app/
 
 - `https://www.bonnier.fr` → WordPress fonctionne toujours ✅
 - `https://app.bonnier.fr` → page de connexion de l'app ✅
-- Login : `ludovic@famille.local` (lien magique reçu par email)
+- Login : `admin@famille.local` (lien magique reçu par email)
 - **« Copier le lien iCal »** → `https://app.bonnier.fr/ics/<token>.ics` → à coller dans Outlook
 
 ## 6️⃣ Mises à jour
@@ -64,7 +64,7 @@ Re-uploader les fichiers modifiés par FTP dans `/app/` (ou re-dézipper), puis 
 L'application se connecte par **lien magique envoyé par email** (rien à mémoriser) :
 
 1. Renseigne la configuration SMTP dans **⚙️ Administration** → onglet **Réglages** (serveur, port, identifiant, adresse expéditrice)
-2. Connecte-toi avec `ludovic@famille.local` : demande un lien magique, puis clique sur le lien reçu par email
+2. Connecte-toi avec `admin@famille.local` : demande un lien magique, puis clique sur le lien reçu par email
 3. Depuis **⚙️ Administration** → onglet **Membres**, envoie un lien magique à chaque membre pour qu'il puisse se connecter
 
 ---
