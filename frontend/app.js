@@ -595,7 +595,8 @@ async function renderAdminCategories() {
   tbody.innerHTML = '';
   for (const c of allCategories) {
     const tr = document.createElement('tr');
-    const membersTd = document.createElement('td');
+    const membersTd = document.createElement('div');
+    membersTd.className = 'cat-members-cell';
     allMembers.forEach(m => {
       const lbl = document.createElement('label');
       lbl.style.cssText = 'display:inline-flex;align-items:center;gap:.25rem;margin-right:.6rem;font-size:.8rem;cursor:pointer';
@@ -621,10 +622,10 @@ async function renderAdminCategories() {
     tr.innerHTML = `
       <td><input type="color" value="${c.color}" data-cat-color="${c.id}"></td>
       <td><input type="text" value="${c.name.replace(/"/g,'&quot;')}" data-cat-name="${c.id}" class="admin-input"></td>
-      <td></td>
+      <td class="cat-members"></td>
       <td><button class="mini-btn cat-save" data-id="${c.id}" title="Enregistrer">💾</button>
           <button class="mini-btn cat-del" data-id="${c.id}" title="Supprimer">🗑</button></td>`;
-    tr.children[2].appendChild(membersTd);
+    tr.querySelector('.cat-members').appendChild(membersTd);
     tbody.appendChild(tr);
   }
   tbody.querySelectorAll('.cat-save').forEach(btn => btn.addEventListener('click', async () => {

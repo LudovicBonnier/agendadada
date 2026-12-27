@@ -211,10 +211,10 @@
           <span id="zone-msg"></span>
         </div>
         <h3>Membres</h3>
-        <table class="admin-table">
+        <div class="table-scroll"><table class="admin-table">
           <thead><tr><th>Couleur</th><th>Nom</th><th>Email</th><th>Rôle</th><th>Mot de passe</th><th>Actions</th></tr></thead>
           <tbody id="admin-users-body"></tbody>
-        </table>
+        </table></div>
         <h3>Ajouter un membre</h3>
         <form id="add-user-form" class="add-user-form">          <input type="text" id="new-name" placeholder="Nom" required>
           <input type="email" id="new-email" placeholder="Email" required>
@@ -230,25 +230,25 @@
           <span id="add-user-error" class="error" style="width:100%"></span>
         </form>
         <h3>🏷️ Catégories d'événements <small style="font-weight:400;color:var(--text-dim)">(le propriétaire d'un événement est la catégorie ; tous les membres de la catégorie peuvent le modifier)</small></h3>
-        <table class="admin-table">
+        <div class="table-scroll"><table class="admin-table">
           <thead><tr><th>Couleur</th><th>Nom</th><th>Membres autorisés</th><th>Action</th></tr></thead>
           <tbody id="admin-cats-body"></tbody>
-        </table>
+        </table></div>
         <form id="add-cat-form" class="add-user-form">
           <input type="text" id="new-cat-name" placeholder="Nom de la catégorie" required>
           <input type="color" id="new-cat-color" value="#f59e0b">
           <button type="submit" class="btn-primary">Ajouter la catégorie</button>
         </form>
         <h3>🔌 Appareils connus <small style="font-weight:400;color:var(--text-dim)">(sessions actives — restent connectées 3 mois sans réidentification)</small></h3>
-        <table class="admin-table">
+        <div class="table-scroll"><table class="admin-table">
           <thead><tr><th>Membre</th><th>Appareil</th><th>1ʳᵉ connexion</th><th>Dernière activité</th><th>Expiration</th><th>Action</th></tr></thead>
           <tbody id="admin-devices-body"></tbody>
-        </table>
+        </table></div>
         <h3>📎 Documents déposés <label style="font-size:.75rem;font-weight:400;color:var(--text-dim)"><input type="checkbox" id="files-only-obsolete"> n'afficher que les obsolètes (événement passé)</label></h3>
-        <table class="admin-table">
+        <div class="table-scroll"><table class="admin-table">
           <thead><tr><th>Fichier</th><th>Événement</th><th>Date</th><th>Taille</th><th>Déposé par</th><th>Action</th></tr></thead>
           <tbody id="admin-files-body"></tbody>
-        </table>
+        </table></div>
       </div>
     </div>
   </div>
