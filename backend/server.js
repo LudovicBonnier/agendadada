@@ -90,7 +90,8 @@ function decSecret(stored) {
   if (!stored) return '';
   if (!stored.startsWith('enc:v1:')) return stored; // ancien clair -> re-chiffré à la prochaine sauvegarde
   try {
-    const [, iv, tag, ct] = stored.split(':');
+    const parts = stored.split(':'); // enc : v1 : iv : tag : ct
+    const iv = parts[2], tag = parts[3], ct = parts[4];
     const d = crypto.createDecipheriv('aes-256-gcm', appKey(), Buffer.from(iv, 'base64'));
     d.setAuthTag(Buffer.from(tag, 'base64'));
     return Buffer.concat([d.update(Buffer.from(ct, 'base64')), d.final()]).toString('utf8');
