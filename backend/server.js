@@ -454,6 +454,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   // --- CalDAV (module dédié, auth Basic email + token CalDAV) : aucune route existante modifiée ---
+  // well-known : les clients CalDAV (DAVx⁵…) sondent /.well-known/caldav à la racine pour découvrir le serveur
+  if (p === '/.well-known/caldav' || p === '/.well-known/caldav/') {
+    res.writeHead(301, { 'Location': '/caldav/' });
+    return res.end();
+  }
   if (p === '/caldav' || p.startsWith('/caldav/')) {
     const { handleCaldav } = require('./caldav');
     return handleCaldav(req, res, url);
