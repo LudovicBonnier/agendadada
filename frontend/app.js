@@ -202,9 +202,10 @@ function visibleEventsForDay(dayStr) {
   return allEvents.filter(ev => {
     if (ev.start_time.slice(0, 10) !== dayStr) return false;
     if (ev.source === 'external') return visibleExternal.has(ev.ext_cal);
-    const catOk = !ev.category_id || visibleCategories.has(ev.category_id);
-    const memOk = ev.members.some(m => visibleCalendars.has(m.id));
-    return catOk && memOk;
+    // Événement avec catégorie : visible si la catégorie est cochée (indépendamment des membres)
+    if (ev.category_id) return visibleCategories.has(ev.category_id);
+    // Événement perso : visible si au moins un participant est coché
+    return (ev.members || []).some(m => visibleCalendars.has(m.id));
   });
 }
 
@@ -273,7 +274,7 @@ function renderYearView() {
     const daysInMonth = new Date(year, mIdx + 1, 0).getDate();
     for (let i = 0; i < offset; i++) mini.appendChild(document.createElement('span'));
     const evDays = new Set((monthEvents[`${year}-${String(mIdx + 1).padStart(2, '0')}`] || [])
-      .filter(ev => { if (ev.source === 'external') return visibleExternal.has(ev.ext_cal); const c = !ev.category_id || visibleCategories.has(ev.category_id); const mm = (ev.members||[]).some(x => visibleCalendars.has(x.id)); return c && mm; })
+      .filter(ev => { if (ev.source === 'external') return visibleExternal.has(ev.ext_cal); if (ev.category_id) return visibleCategories.has(ev.category_id); return (ev.members||[]).some(x => visibleCalendars.has(x.id)); })
       .map(ev => ev.start_time.slice(8, 10)));
     for (let d = 1; d <= daysInMonth; d++) {
       const s = document.createElement('span');
