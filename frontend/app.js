@@ -799,8 +799,10 @@ function applyTheme(t) {
 function initTheme() {
   const t = localStorage.getItem('appdada_theme') || 'dark';
   applyTheme(t);
-  const sel = $('#theme-select'); if (sel) sel.value = t;
-  const selM = $('#theme-select-mobile'); if (selM) selM.value = t;
+  markThemeBtns(t);
+}
+function markThemeBtns(t) {
+  $$('.theme-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === t));
 }
 
 // ===== Détection mise à jour APK (uniquement en natif Capacitor) =====
@@ -830,11 +832,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const onThemeChange = v => {
     localStorage.setItem('appdada_theme', v);
     applyTheme(v);
-    const a = $('#theme-select'), b = $('#theme-select-mobile');
-    if (a) a.value = v; if (b) b.value = v;
+    markThemeBtns(v);
   };
-  $('#theme-select')?.addEventListener('change', e => onThemeChange(e.target.value));
-  $('#theme-select-mobile')?.addEventListener('change', e => onThemeChange(e.target.value));
+  $$('.theme-btn').forEach(b => b.addEventListener('click', () => {
+    onThemeChange(b.dataset.theme);
+    $('#profile-dropdown').classList.add('hidden');
+  }));
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if ((localStorage.getItem('appdada_theme') || 'dark') === 'system') applyTheme('system');
   });

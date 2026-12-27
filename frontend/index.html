@@ -49,11 +49,11 @@
           <button id="user-badge" class="user-badge" title="Thème clair / sombre">🌗</button>
           <div id="profile-dropdown" class="dropdown hidden">
             <p class="dropdown-title">🎨 Thème</p>
-            <select id="theme-select" class="dropdown-select">
-              <option value="dark">🌙 Sombre</option>
-              <option value="light">☀️ Clair</option>
-              <option value="system">💻 Système</option>
-            </select>
+            <div class="theme-btns">
+              <button class="theme-btn" data-theme="dark">🌙<span>Sombre</span></button>
+              <button class="theme-btn" data-theme="light">☀️<span>Clair</span></button>
+              <button class="theme-btn" data-theme="system">💻<span>Système</span></button>
+            </div>
           </div>
         </div>
         <button id="logout-btn" class="icon-btn" title="Déconnexion">⏻</button>
