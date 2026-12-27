@@ -797,7 +797,9 @@ async function renderAdminCategories() {
       <td><input type="text" value="${c.name.replace(/"/g,'&quot;')}" data-cat-name="${c.id}" class="admin-input"></td>
       <td class="cat-members"></td>
       <td><button class="mini-btn cat-save" data-id="${c.id}" title="Enregistrer">💾</button>
-          <button class="mini-btn cat-del" data-id="${c.id}" title="Supprimer">🗑</button></td>`;
+          <button class="mini-btn cat-import" data-id="${c.id}" title="Importer un fichier iCal (.ics) dans cette catégorie">📥</button>
+          <button class="mini-btn cat-del" data-id="${c.id}" title="Supprimer">🗑</button>
+          <input type="file" accept=".ics,text/calendar" class="cat-import-file" data-id="${c.id}" style="display:none"></td>`;
     tr.querySelector('.cat-members').appendChild(membersTd);
     tbody.appendChild(tr);
   }
@@ -812,6 +814,19 @@ async function renderAdminCategories() {
     await api(`/api/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name, color, member_ids: members }) });
     await loadMembers(); renderSidebar();
     renderAdminCategories();
+  }));
+  tbody.querySelectorAll('.cat-import').forEach(btn => btn.addEventListener('click', () => {
+    tbody.querySelector(`.cat-import-file[data-id="${btn.dataset.id}"]`).click();
+  }));
+  tbody.querySelectorAll('.cat-import-file').forEach(inp => inp.addEventListener('change', async () => {
+    const f = inp.files[0]; if (!f) return;
+    const ics = await f.text();
+    inp.value = '';
+    try {
+      const r = await api('/api/import-ics', { method: 'POST', body: JSON.stringify({ category_id: inp.dataset.id, ics }) });
+      alert(`📥 Import terminé : ${r.imported} événement(s) importé(s) dans la catégorie, ${r.skipped} doublon(s) ignoré(s).`);
+      loadEvents().then(renderCalendar);
+    } catch (e) { alert('❌ ' + e.message); }
   }));
   tbody.querySelectorAll('.cat-del').forEach(btn => btn.addEventListener('click', async () => {
     if (!confirm('Supprimer cette catégorie ? Les événements associés repassent sur leur créateur.')) return;

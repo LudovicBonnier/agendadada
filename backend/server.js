@@ -496,6 +496,34 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, [...events, ...extEvents]);
   }
 
+  // --- Import iCal dans une catégorie ---
+  if (p === '/api/import-ics' && m === 'POST') {
+    const b = await readBody(req, 20e6);
+    if (!b.ics || typeof b.ics !== 'string') return json(res, 400, { error: 'Contenu iCal requis (champ ics)' });
+    const cat = b.category_id ? db.getCategory(b.category_id) : null;
+    if (b.category_id && !cat) return json(res, 404, { error: 'Catégorie introuvable' });
+    if (cat && user.role !== 'admin' && !(cat.member_ids || []).includes(user.id)) return json(res, 403, { error: 'Droits insuffisants sur cette catégorie' });
+    const parsed = parseICS(b.ics);
+    const memberIds = cat ? (cat.member_ids && cat.member_ids.length ? cat.member_ids : [user.id]) : [user.id];
+    let imported = 0, skipped = 0;
+    for (const e of parsed) {
+      const uid = e.id;
+      if (db._data.events.some(ev => ev.import_uid === uid)) { skipped++; continue; }
+      const id = crypto.randomUUID();
+      const ev = { id, title: e.title, description: e.description || '', start_time: e.start_time,
+        end_time: e.end_time || e.start_time, all_day: e.all_day ? 1 : 0, location: '',
+        created_by: user.id, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        import_uid: uid };
+      if (cat) ev.category_id = cat.id;
+      db._data.events.push(ev);
+      for (const m of memberIds) db._data.event_members.push({ event_id: id, user_id: m });
+      imported++;
+    }
+    db._save();
+    log(user, 'ics_import', `${imported} importés, ${skipped} ignorés (doublons) → ${cat ? cat.name : 'sans catégorie'}`);
+    return json(res, 200, { imported, skipped });
+  }
+
   // --- Calendriers externes iCal ---
   if (p === '/api/external-calendars' && m === 'GET') {
     // Privé : chaque membre ne voit que ses propres calendriers externes
