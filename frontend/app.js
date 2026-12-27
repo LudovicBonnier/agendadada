@@ -531,6 +531,7 @@ function openEventModal(event, date) {
   $('#event-desc').value = event ? (event.description || '') : '';
   $('#event-location').value = event ? (event.location || '') : '';
   $('#event-allday').checked = event ? !!event.all_day : false;
+  $('#event-private').checked = event ? !!event.private : false;
 
   const d = date || new Date();
   const start = event ? event.start_time : toLocalInput(d.toISOString());
@@ -603,6 +604,7 @@ async function saveEvent(e) {
     start_time: new Date($('#event-start').value).toISOString(),
     end_time: new Date($('#event-end').value).toISOString(),
     all_day: $('#event-allday').checked,
+    private: $('#event-private').checked,
     location: $('#event-location').value,
     member_ids: memberIds,
     category_id: $('#event-category').value || null

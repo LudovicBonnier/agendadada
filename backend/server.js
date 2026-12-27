@@ -499,7 +499,15 @@ const server = http.createServer(async (req, res) => {
 
   if (p === '/api/events' && m === 'GET') {
     const from = url.searchParams.get('from'), to = url.searchParams.get('to'), member = url.searchParams.get('member');
-    const events = db.getEventsWithMembers(from, to, member);
+    let events = db.getEventsWithMembers(from, to, member);
+    // Événements privés : masqués (titre/détails) pour ceux qui ne sont ni créateur ni membre de la catégorie
+    events = events.map(ev => {
+      if (!ev.private) return ev;
+      const isOwner = ev.created_by === user.id || user.role === 'admin';
+      const inCat = ev.category && (ev.category.member_ids || []).includes(user.id);
+      if (isOwner || inCat) return ev;
+      return { ...ev, title: '🔒 Occupé', description: '', location: '', private_masked: true };
+    });
     // Fusion des calendriers externes (iCal) — privés : uniquement ceux ajoutés par l'utilisateur courant
     const extCals = db.getExternalCalendars().filter(c => c.added_by === user.id);
     const extEvents = (await Promise.all(extCals.map(c => fetchExternalEvents(c).catch(() => []))))
@@ -607,8 +615,10 @@ const server = http.createServer(async (req, res) => {
     const id = crypto.randomUUID();
     db.prepare('INSERT INTO events (id, title, description, start_time, end_time, all_day, location, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, b.title, b.description || '', b.start_time, b.end_time, b.all_day ? 1 : 0, b.location || '', user.id);
-    // catégorie propriétaire (si choisie)
-    if (b.category_id && db.getCategory(b.category_id)) db._data.events.find(e => e.id === id).category_id = b.category_id;
+    // catégorie propriétaire (si choisie) + flag privé
+    const newEv = db._data.events.find(e => e.id === id);
+    if (b.category_id && db.getCategory(b.category_id)) newEv.category_id = b.category_id;
+    if (b.private) newEv.private = 1;
     db._save();
     for (const mm of members) db.prepare('INSERT INTO event_members (event_id, user_id) VALUES (?, ?)').run(id, mm);
     log(user, 'event_create', b.title);
@@ -669,6 +679,7 @@ const server = http.createServer(async (req, res) => {
     if (b.category_id !== undefined) {
       const e2 = db._data.events.find(e => e.id === mm[1]);
       if (b.category_id && db.getCategory(b.category_id)) e2.category_id = b.category_id; else delete e2.category_id;
+      if (b.private !== undefined) { if (b.private) e2.private = 1; else delete e2.private; }
       db._save();
     }
     if (b.member_ids) {
