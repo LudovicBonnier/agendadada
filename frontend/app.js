@@ -192,6 +192,7 @@ function renderCalendar() {
 
 function updateViewLabel() {
   const d = currentDate;
+  const yEl = $('#view-year'); if (yEl) yEl.textContent = d.getFullYear();
   if (viewMode === 'day') {
     $('#month-label').textContent = `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
   } else if (viewMode === 'week') {
@@ -258,6 +259,7 @@ function renderMonthView() {
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
   $('#month-label').textContent = `${MONTHS[month]} ${year}`;
+  const yEl = $('#view-year'); if (yEl) yEl.textContent = year;
 
   const grid = $('#calendar');
   grid.innerHTML = '';

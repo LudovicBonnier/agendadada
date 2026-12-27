@@ -290,6 +290,7 @@ body {
   font-size: .95rem;
 }
 .view-btn.active { background: var(--accent); color: var(--text); }
+.view-year { font-size: .95rem; color: var(--text-dim); font-weight: 600; padding: 0 .4rem; white-space: nowrap; }
 
 .calendar-grid {
   flex: 1;
