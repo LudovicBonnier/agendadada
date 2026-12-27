@@ -8,13 +8,14 @@ const DATA_FILE = path.join(__dirname, 'data.json');
 const TMP_FILE = DATA_FILE + '.tmp';
 
 function load() {
-  const empty = { users: [], events: [], event_members: [], categories: [], sessions: {}, magic_tokens: {}, settings: { school_zone: 'A' } };
+  const empty = { users: [], events: [], event_members: [], categories: [], sessions: {}, magic_tokens: {}, audit: [], settings: { school_zone: 'A' } };
   if (fs.existsSync(DATA_FILE)) {
     try {
       const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       if (!d.categories) d.categories = [];
       if (!d.sessions) d.sessions = {};
       if (!d.magic_tokens) d.magic_tokens = {};
+      if (!d.audit) d.audit = [];
       // Purge des sessions expirées au chargement
       const now = Date.now();
       for (const t of Object.keys(d.sessions)) if (!d.sessions[t].expires_at || d.sessions[t].expires_at < now) delete d.sessions[t];
@@ -104,6 +105,14 @@ module.exports = {
     return t;
   },
   consumeMagicToken(token) { if (db.magic_tokens[token]) { db.magic_tokens[token].used = true; save(db); } },
+  // Journal de traçabilité (plafonné à 3000 entrées)
+  addAudit(userId, action, detail) {
+    if (!db.audit) db.audit = [];
+    db.audit.push({ ts: new Date().toISOString(), user_id: userId || null, action, detail: (detail || '').slice(0, 300) });
+    if (db.audit.length > 3000) db.audit = db.audit.slice(-3000);
+    save(db);
+  },
+  getAudit() { return db.audit || []; },
   prepare(sql) {
     return {
       get: (...params) => {

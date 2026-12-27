@@ -198,7 +198,73 @@
         </div>
       </div>
       <div class="admin-body">
-        <h3>⚙️ Réglages</h3>
+        <div class="admin-tabs">
+          <button class="admin-tab-btn active" data-tab="members">👤 Membres</button>
+          <button class="admin-tab-btn" data-tab="categories">🏷️ Catégories</button>
+          <button class="admin-tab-btn" data-tab="devices">🔌 Connexions</button>
+          <button class="admin-tab-btn" data-tab="audit">📊 Traçabilité</button>
+          <button class="admin-tab-btn" data-tab="settings">⚙️ Réglages</button>
+          <button class="admin-tab-btn" data-tab="files">📎 Documents</button>
+        </div>
+
+        <div class="admin-tab-panel active" data-panel="members">
+        <h3>Membres</h3>
+        <div class="table-scroll"><table class="admin-table">
+          <thead><tr><th>Couleur</th><th>Nom</th><th>Email</th><th>Rôle</th><th>Mot de passe</th><th>Actions</th></tr></thead>
+          <tbody id="admin-users-body"></tbody>
+        </table></div>
+        <h3>Ajouter un membre</h3>
+        <form id="add-user-form" class="add-user-form">          <input type="text" id="new-name" placeholder="Nom" required>
+          <input type="email" id="new-email" placeholder="Email" required>
+          <input type="password" id="new-password" placeholder="Mot de passe" required>
+          <input type="password" id="new-password2" placeholder="Confirmer le mot de passe" required>
+          <select id="new-role">
+            <option value="parent">Parent</option>
+            <option value="enfant">Enfant</option>
+            <option value="admin">Admin</option>
+          </select>
+          <input type="color" id="new-color" value="#3b82f6">
+          <button type="submit" class="btn-primary">Ajouter</button>
+          <span id="add-user-error" class="error" style="width:100%"></span>
+        </form>
+        </div>
+
+        <div class="admin-tab-panel" data-panel="categories">
+        <h3>🏷️ Catégories d'événements <small style="font-weight:400;color:var(--text-dim)">(le propriétaire d'un événement est la catégorie ; tous les membres de la catégorie peuvent le modifier)</small></h3>
+        <div class="table-scroll"><table class="admin-table">
+          <thead><tr><th>Couleur</th><th>Nom</th><th>Membres autorisés</th><th>Action</th></tr></thead>
+          <tbody id="admin-cats-body"></tbody>
+        </table></div>
+        <form id="add-cat-form" class="add-user-form">
+          <input type="text" id="new-cat-name" placeholder="Nom de la catégorie" required>
+          <input type="color" id="new-cat-color" value="#f59e0b">
+          <button type="submit" class="btn-primary">Ajouter la catégorie</button>
+        </form>
+        </div>
+
+        <div class="admin-tab-panel" data-panel="devices">
+        <h3>🔌 Appareils connus <small style="font-weight:400;color:var(--text-dim)">(sessions actives — restent connectées 3 mois sans réidentification)</small></h3>
+        <div class="table-scroll"><table class="admin-table">
+          <thead><tr><th>Membre</th><th>Appareil</th><th>1ʳᵉ connexion</th><th>Dernière activité</th><th>Expiration</th><th>Action</th></tr></thead>
+          <tbody id="admin-devices-body"></tbody>
+        </table></div>
+        </div>
+
+        <div class="admin-tab-panel" data-panel="audit">
+        <h3>📊 Traçabilité — usage par personne</h3>
+        <div class="table-scroll"><table class="admin-table" id="audit-summary-table">
+          <thead><tr><th>Membre</th><th>Rôle</th><th>Connexions</th><th>Liens magiques</th><th>Événements créés</th><th>Événements modifiés</th><th>Événements supprimés</th><th>Docs déposés</th><th>Sessions actives</th><th>Dernière activité</th><th>Dernière action</th></tr></thead>
+          <tbody id="admin-audit-body"></tbody>
+        </table></div>
+        <h3>Journal récent (60 dernières actions)</h3>
+        <div class="table-scroll"><table class="admin-table">
+          <thead><tr><th>Date</th><th>Membre</th><th>Action</th><th>Détail</th></tr></thead>
+          <tbody id="admin-audit-recent-body"></tbody>
+        </table></div>
+        </div>
+
+        <div class="admin-tab-panel" data-panel="settings">
+        <h3>⚙️ Réglages généraux</h3>
         <div class="add-user-form">
           <label style="font-size:.85rem;color:var(--text-dim)">Zone vacances scolaires
             <select id="school-zone">
@@ -240,45 +306,15 @@
           <button id="btn-mail-test" class="btn-secondary">📧 Tester l'envoi</button>
           <span id="smtp-msg"></span>
         </div>
-        <h3>Membres</h3>
-        <div class="table-scroll"><table class="admin-table">
-          <thead><tr><th>Couleur</th><th>Nom</th><th>Email</th><th>Rôle</th><th>Mot de passe</th><th>Actions</th></tr></thead>
-          <tbody id="admin-users-body"></tbody>
-        </table></div>
-        <h3>Ajouter un membre</h3>
-        <form id="add-user-form" class="add-user-form">          <input type="text" id="new-name" placeholder="Nom" required>
-          <input type="email" id="new-email" placeholder="Email" required>
-          <input type="password" id="new-password" placeholder="Mot de passe" required>
-          <input type="password" id="new-password2" placeholder="Confirmer le mot de passe" required>
-          <select id="new-role">
-            <option value="parent">Parent</option>
-            <option value="enfant">Enfant</option>
-            <option value="admin">Admin</option>
-          </select>
-          <input type="color" id="new-color" value="#3b82f6">
-          <button type="submit" class="btn-primary">Ajouter</button>
-          <span id="add-user-error" class="error" style="width:100%"></span>
-        </form>
-        <h3>🏷️ Catégories d'événements <small style="font-weight:400;color:var(--text-dim)">(le propriétaire d'un événement est la catégorie ; tous les membres de la catégorie peuvent le modifier)</small></h3>
-        <div class="table-scroll"><table class="admin-table">
-          <thead><tr><th>Couleur</th><th>Nom</th><th>Membres autorisés</th><th>Action</th></tr></thead>
-          <tbody id="admin-cats-body"></tbody>
-        </table></div>
-        <form id="add-cat-form" class="add-user-form">
-          <input type="text" id="new-cat-name" placeholder="Nom de la catégorie" required>
-          <input type="color" id="new-cat-color" value="#f59e0b">
-          <button type="submit" class="btn-primary">Ajouter la catégorie</button>
-        </form>
-        <h3>🔌 Appareils connus <small style="font-weight:400;color:var(--text-dim)">(sessions actives — restent connectées 3 mois sans réidentification)</small></h3>
-        <div class="table-scroll"><table class="admin-table">
-          <thead><tr><th>Membre</th><th>Appareil</th><th>1ʳᵉ connexion</th><th>Dernière activité</th><th>Expiration</th><th>Action</th></tr></thead>
-          <tbody id="admin-devices-body"></tbody>
-        </table></div>
+        </div>
+
+        <div class="admin-tab-panel" data-panel="files">
         <h3>📎 Documents déposés <label style="font-size:.75rem;font-weight:400;color:var(--text-dim)"><input type="checkbox" id="files-only-obsolete"> n'afficher que les obsolètes (événement passé)</label></h3>
         <div class="table-scroll"><table class="admin-table">
           <thead><tr><th>Fichier</th><th>Événement</th><th>Date</th><th>Taille</th><th>Déposé par</th><th>Action</th></tr></thead>
           <tbody id="admin-files-body"></tbody>
         </table></div>
+        </div>
       </div>
     </div>
   </div>

@@ -198,6 +198,11 @@ function canEditEvent(user, ev) {
   return false;
 }
 
+// --- Traçabilité ---
+function log(user, action, detail) {
+  try { db.addAudit(user ? user.id : null, action, detail); } catch {}
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
@@ -218,6 +223,7 @@ const server = http.createServer(async (req, res) => {
         .run(user.name, user.email, user.role, user.color, hashPwd(password), user.id);
     }
     const token = db.createSession(user.id, req.headers['user-agent']);
+    log(user, 'login', (req.headers['user-agent'] || '').slice(0, 120));
     return json(res, 200, { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color } });
   }
 
@@ -229,6 +235,7 @@ const server = http.createServer(async (req, res) => {
     const user = db.prepare('SELECT id, name, email FROM users WHERE email = ?').get(email);
     // Réponse générique pour ne pas révéler quels emails ont un compte
     if (user) {
+      log(user, 'magic_request', 'demande de lien magique pour ' + email);
       try {
         const mtoken = db.createMagicToken(user.id);
         await sendMagicLinkMail(user, mtoken);
@@ -245,6 +252,7 @@ const server = http.createServer(async (req, res) => {
     db.consumeMagicToken(mtoken);
     const token = db.createSession(mt.user_id, 'Lien magique · ' + (req.headers['user-agent'] || ''));
     const user = db.prepare('SELECT id, name, email, role, color FROM users WHERE id = ?').get(mt.user_id);
+    log(user, 'magic_login', 'connexion via lien magique');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Appdada</title></head><body style="font-family:sans-serif;background:#1a1a2e;color:#eee;text-align:center;padding-top:3rem">
       <h1>✅ Connexion réussie</h1><p>Redirection…</p>
@@ -279,6 +287,7 @@ const server = http.createServer(async (req, res) => {
     for (const k of ['smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_pass', 'smtp_from', 'public_url']) {
       if (b[k] !== undefined) db.setSetting(k, b[k]);
     }
+    log(user, 'settings_update', Object.keys(b).join(','));
     return json(res, 200, db.getSettings());
   }
 
@@ -290,6 +299,7 @@ const server = http.createServer(async (req, res) => {
   if (p === '/api/logout' && m === 'POST') {
     const h = req.headers['authorization'] || '';
     db.deleteSession(h.replace('Bearer ', ''));
+    log(user, 'logout', '');
     return json(res, 200, { success: true });
   }
 
@@ -307,6 +317,7 @@ const server = http.createServer(async (req, res) => {
   if (dm && m === 'DELETE') {
     if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
     db.deleteSession(decodeURIComponent(dm[1]));
+    log(user, 'device_revoke', 'session révoquée ' + decodeURIComponent(dm[1]).slice(0, 8) + '…');
     return json(res, 200, { success: true });
   }
 
@@ -317,6 +328,7 @@ const server = http.createServer(async (req, res) => {
     const u = db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(um[1]);
     if (!u) return json(res, 404, { error: 'Membre introuvable' });
     const mtoken = db.createMagicToken(u.id);
+    log(user, 'magic_sent', 'lien magique envoyé par mail à ' + u.email);
     try {
       await sendMagicLinkMail(u, mtoken);
       return json(res, 200, { sent: true, email: u.email });
@@ -350,6 +362,7 @@ const server = http.createServer(async (req, res) => {
     const b = await readBody(req);
     const cat = { id: crypto.randomUUID(), name: b.name, color: b.color || '#8b5cf6', member_ids: b.member_ids || [] };
     db.addCategory(cat);
+    log(user, 'category_create', b.name);
     return json(res, 201, cat);
   }
   let cm = p.match(/^\/api\/categories\/([a-f0-9-]+)$/);
@@ -357,11 +370,13 @@ const server = http.createServer(async (req, res) => {
     if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
     const b = await readBody(req);
     db.updateCategory(cm[1], { name: b.name, color: b.color, member_ids: b.member_ids });
+    log(user, 'category_update', (b.name || cm[1]));
     return json(res, 200, { success: true });
   }
   if (cm && m === 'DELETE') {
     if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
     db.deleteCategory(cm[1]);
+    log(user, 'category_delete', cm[1]);
     return json(res, 200, { success: true });
   }
 
@@ -377,6 +392,7 @@ const server = http.createServer(async (req, res) => {
     if (b.category_id && db.getCategory(b.category_id)) db._data.events.find(e => e.id === id).category_id = b.category_id;
     db._save();
     for (const mm of members) db.prepare('INSERT INTO event_members (event_id, user_id) VALUES (?, ?)').run(id, mm);
+    log(user, 'event_create', b.title);
     return json(res, 201, db.prepare('SELECT * FROM events WHERE id = ?').get(id));
   }
 
@@ -400,6 +416,7 @@ const server = http.createServer(async (req, res) => {
       .run(ev.title, ev.description, ev.start_time, ev.end_time, ev.all_day, ev.location, fm[1]);
     // persistance du champ files via db interne
     db._data.events.find(e => e.id === fm[1]).files = ev.files; db._save();
+    log(user, 'file_upload', safeName + ' → événement ' + fm[1].slice(0, 8));
     return json(res, 201, ev.files);
   }
   fm = p.match(/^\/api\/events\/([a-f0-9-]+)\/files\/(.+)$/);
@@ -419,6 +436,7 @@ const server = http.createServer(async (req, res) => {
     try { fs.unlinkSync(path.join(UPLOADS, fm[1], name)); } catch {}
     const e2 = db._data.events.find(e => e.id === fm[1]);
     e2.files = (e2.files || []).filter(f => f.name !== name); db._save();
+    log(user, 'file_delete', name + ' → événement ' + fm[1].slice(0, 8));
     return json(res, 200, { success: true });
   }
 
@@ -440,6 +458,7 @@ const server = http.createServer(async (req, res) => {
       db.prepare('DELETE FROM event_members WHERE event_id = ?').run(mm[1]);
       for (const x of ids) db.prepare('INSERT INTO event_members (event_id, user_id) VALUES (?, ?)').run(mm[1], x);
     }
+    log(user, 'event_update', (b.title || ev.title || mm[1]));
     return json(res, 200, db.prepare('SELECT * FROM events WHERE id = ?').get(mm[1]));
   }
   if (mm && m === 'DELETE') {
@@ -447,7 +466,32 @@ const server = http.createServer(async (req, res) => {
     if (!ev) return json(res, 404, { error: 'Événement introuvable' });
     if (!canEditEvent(user, ev)) return json(res, 403, { error: 'Droits insuffisants' });
     db.prepare('DELETE FROM events WHERE id = ?').run(mm[1]);
+    log(user, 'event_delete', ev.title);
     return json(res, 200, { success: true });
+  }
+
+  // --- Traçabilité : usage par personne + journal récent (admin) ---
+  if (p === '/api/admin/audit' && m === 'GET') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    const audit = db.getAudit();
+    const users = db.prepare('SELECT id, name, email, role, color, ics_token FROM users').all();
+    const sessions = db.listSessions();
+    const perUser = users.map(u => {
+      const entries = audit.filter(a => a.user_id === u.id);
+      const byAction = {};
+      entries.forEach(a => { byAction[a.action] = (byAction[a.action] || 0) + 1; });
+      const sess = Object.values(sessions).filter(s => s.user_id === u.id);
+      const lastSeen = sess.reduce((m, s) => (!m || (s.last_seen || '') > m) ? (s.last_seen || '') : m, '');
+      const lastAction = entries.length ? entries[entries.length - 1].ts : null;
+      return { id: u.id, name: u.name, email: u.email, role: u.role, color: u.color,
+               total_actions: entries.length, by_action: byAction,
+               active_sessions: sess.length, last_seen: lastSeen, last_action: lastAction };
+    });
+    const recent = audit.slice(-60).reverse().map(a => {
+      const u = users.find(x => x.id === a.user_id);
+      return { ts: a.ts, user: u ? u.name : '(inconnu)', action: a.action, detail: a.detail };
+    });
+    return json(res, 200, { per_user: perUser, recent });
   }
 
   if (p === '/api/admin/users' && m === 'GET') {

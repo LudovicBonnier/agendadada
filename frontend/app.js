@@ -572,6 +572,59 @@ async function openAdmin() {
   renderAdminFiles();
   renderAdminCategories();
   renderAdminDevices();
+  renderAdminAudit();
+}
+
+// --- Onglets de la modale admin ---
+$$('.admin-tab-btn').forEach(btn => btn.addEventListener('click', () => {
+  $$('.admin-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+  $$('.admin-tab-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === btn.dataset.tab));
+  if (btn.dataset.tab === 'audit') renderAdminAudit();
+  if (btn.dataset.tab === 'devices') renderAdminDevices();
+  if (btn.dataset.tab === 'categories') renderAdminCategories();
+  if (btn.dataset.tab === 'files') renderAdminFiles();
+}));
+
+// --- Traçabilité (admin) ---
+const AUDIT_LABELS = {
+  login: 'Connexion', logout: 'Déconnexion', magic_request: 'Demande lien magique',
+  magic_login: 'Connexion lien magique', magic_sent: 'Lien magique envoyé',
+  event_create: 'Événement créé', event_update: 'Événement modifié', event_delete: 'Événement supprimé',
+  file_upload: 'Document déposé', file_delete: 'Document supprimé',
+  category_create: 'Catégorie créée', category_update: 'Catégorie modifiée', category_delete: 'Catégorie supprimée',
+  settings_update: 'Réglages modifiés', device_revoke: 'Session révoquée', user_update: 'Membre modifié'
+};
+async function renderAdminAudit() {
+  const tbody = $('#admin-audit-body'), recent = $('#admin-audit-recent-body');
+  if (!tbody || !recent) return;
+  tbody.innerHTML = '<tr><td colspan="11">Chargement…</td></tr>';
+  let data;
+  try { data = await api('/api/admin/audit'); } catch { tbody.innerHTML = '<tr><td colspan="11">Erreur</td></tr>'; return; }
+  const fmt = iso => iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+  tbody.innerHTML = '';
+  data.per_user.forEach(u => {
+    const a = u.by_action;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="cal-dot" style="background:${u.color}"></span> ${u.name}</td>
+      <td>${u.role}</td>
+      <td>${(a.login||0) + (a.magic_login||0)}</td>
+      <td>${(a.magic_request||0) + (a.magic_login||0) + (a.magic_sent||0)}</td>
+      <td>${a.event_create||0}</td>
+      <td>${a.event_update||0}</td>
+      <td>${a.event_delete||0}</td>
+      <td>${a.file_upload||0}</td>
+      <td>${u.active_sessions}</td>
+      <td>${fmt(u.last_seen)}</td>
+      <td>${fmt(u.last_action)}</td>`;
+    tbody.appendChild(tr);
+  });
+  recent.innerHTML = '';
+  data.recent.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="white-space:nowrap">${fmt(r.ts)}</td><td>${r.user}</td><td>${AUDIT_LABELS[r.action] || r.action}</td><td>${r.detail || ''}</td>`;
+    recent.appendChild(tr);
+  });
 }
 
 // --- Appareils connus / sessions actives (admin) ---
