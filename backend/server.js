@@ -447,8 +447,8 @@ const server = http.createServer(async (req, res) => {
   if (p === '/api/events' && m === 'GET') {
     const from = url.searchParams.get('from'), to = url.searchParams.get('to'), member = url.searchParams.get('member');
     const events = db.getEventsWithMembers(from, to, member);
-    // Fusion des calendriers externes (iCal) sur la plage demandée
-    const extCals = db.getExternalCalendars();
+    // Fusion des calendriers externes (iCal) — privés : uniquement ceux ajoutés par l'utilisateur courant
+    const extCals = db.getExternalCalendars().filter(c => c.added_by === user.id);
     const extEvents = (await Promise.all(extCals.map(c => fetchExternalEvents(c).catch(() => []))))
       .flat()
       .filter(e => (!from || e.end_time >= from) && (!to || e.start_time <= to));
@@ -457,7 +457,8 @@ const server = http.createServer(async (req, res) => {
 
   // --- Calendriers externes iCal ---
   if (p === '/api/external-calendars' && m === 'GET') {
-    return json(res, 200, db.getExternalCalendars().map(c => ({ id: c.id, name: c.name, url: c.url, color: c.color, added_by: c.added_by })));
+    // Privé : chaque membre ne voit que ses propres calendriers externes
+    return json(res, 200, db.getExternalCalendars().filter(c => c.added_by === user.id).map(c => ({ id: c.id, name: c.name, url: c.url, color: c.color, added_by: c.added_by })));
   }
   if (p === '/api/external-calendars' && m === 'POST') {
     const b = await readBody(req);
@@ -471,7 +472,7 @@ const server = http.createServer(async (req, res) => {
   if (xm && m === 'DELETE') {
     const cal = db.getExternalCalendar(xm[1]);
     if (!cal) return json(res, 404, { error: 'Calendrier introuvable' });
-    if (user.role !== 'admin' && cal.added_by !== user.id) return json(res, 403, { error: 'Droits insuffisants' });
+    if (cal.added_by !== user.id && user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
     db.deleteExternalCalendar(xm[1]);
     log(user, 'extcal_delete', cal.name);
     return json(res, 200, { success: true });
