@@ -155,6 +155,9 @@ function viewRange() {
     return { from: new Date(monday.getFullYear(), monday.getMonth(), monday.getDate()).toISOString(),
              to: new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate(), 23, 59).toISOString() };
   }
+  if (viewMode === 'year') {
+    return { from: new Date(d.getFullYear(), 0, 1).toISOString(), to: new Date(d.getFullYear(), 11, 31, 23, 59).toISOString() };
+  }
   const year = d.getFullYear(), month = d.getMonth();
   return { from: new Date(year, month, 1).toISOString(), to: new Date(year, month + 1, 0, 23, 59).toISOString() };
 }
@@ -187,21 +190,72 @@ function eventEl(ev) {
 function renderCalendar() {
   if (viewMode === 'week') return renderWeekView();
   if (viewMode === 'day') return renderDayView();
+  if (viewMode === 'year') return renderYearView();
   return renderMonthView();
 }
 
 function updateViewLabel() {
   const d = currentDate;
-  const yEl = $('#view-year'); if (yEl) yEl.textContent = d.getFullYear();
   if (viewMode === 'day') {
     $('#month-label').textContent = `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
   } else if (viewMode === 'week') {
     const monday = new Date(d); monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
     $('#month-label').textContent = `${monday.getDate()} ${MONTHS[monday.getMonth()].slice(0,3)} – ${sunday.getDate()} ${MONTHS[sunday.getMonth()]} ${sunday.getFullYear()}`;
+  } else if (viewMode === 'year') {
+    $('#month-label').textContent = `${d.getFullYear()}`;
   } else {
     $('#month-label').textContent = `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
   }
+}
+
+function renderYearView() {
+  updateViewLabel();
+  const grid = $('#calendar');
+  grid.innerHTML = '';
+  grid.classList.add('year-view');
+  const year = currentDate.getFullYear();
+  const today = new Date();
+  const monthEvents = {};
+  allEvents.forEach(ev => {
+    const m = ev.start_time.slice(0, 7);
+    if (!monthEvents[m]) monthEvents[m] = [];
+    monthEvents[m].push(ev);
+  });
+  for (let mIdx = 0; mIdx < 12; mIdx++) {
+    const cell = document.createElement('div');
+    cell.className = 'year-month';
+    if (year === today.getFullYear() && mIdx === today.getMonth()) cell.classList.add('current');
+    cell.innerHTML = `<div class="year-month-title">${MONTHS[mIdx]}</div>`;
+    const mini = document.createElement('div');
+    mini.className = 'year-mini-grid';
+    const firstDay = new Date(year, mIdx, 1);
+    let offset = (firstDay.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, mIdx + 1, 0).getDate();
+    for (let i = 0; i < offset; i++) mini.appendChild(document.createElement('span'));
+    const evDays = new Set((monthEvents[`${year}-${String(mIdx + 1).padStart(2, '0')}`] || [])
+      .filter(ev => { const c = !ev.category_id || visibleCategories.has(ev.category_id); const mm = ev.members.some(x => visibleCalendars.has(x.id)); return c && mm; })
+      .map(ev => ev.start_time.slice(8, 10)));
+    for (let d = 1; d <= daysInMonth; d++) {
+      const s = document.createElement('span');
+      s.className = 'year-day' + (evDays.has(String(d).padStart(2, '0')) ? ' has-ev' : '');
+      if (year === today.getFullYear() && mIdx === today.getMonth() && d === today.getDate()) s.classList.add('today');
+      s.textContent = d;
+      mini.appendChild(s);
+    }
+    cell.appendChild(mini);
+    cell.addEventListener('click', () => {
+      currentDate = new Date(year, mIdx, 1);
+      setView('month');
+    });
+    grid.appendChild(cell);
+  }
+}
+
+function setView(v) {
+  viewMode = v;
+  $$('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
 }
 
 function renderWeekView() {
@@ -259,7 +313,6 @@ function renderMonthView() {
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
   $('#month-label').textContent = `${MONTHS[month]} ${year}`;
-  const yEl = $('#view-year'); if (yEl) yEl.textContent = year;
 
   const grid = $('#calendar');
   grid.innerHTML = '';
@@ -906,6 +959,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function navigate(dir) {
     if (viewMode === 'day') currentDate.setDate(currentDate.getDate() + dir);
     else if (viewMode === 'week') currentDate.setDate(currentDate.getDate() + dir * 7);
+    else if (viewMode === 'year') currentDate.setFullYear(currentDate.getFullYear() + dir);
     else currentDate.setMonth(currentDate.getMonth() + dir);
     loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
   }
@@ -919,12 +973,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#mini-prev').addEventListener('click', () => navigate(-1));
   $('#mini-next').addEventListener('click', () => navigate(1));
 
-  // Bascule Mois / Semaine / Jour
-  $$('.view-btn').forEach(btn => btn.addEventListener('click', () => {
-    viewMode = btn.dataset.view;
-    $$('.view-btn').forEach(b => b.classList.toggle('active', b === btn));
-    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
-  }));
+  // Bascule Mois / Semaine / Jour / Année
+  $$('.view-btn').forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.view)));
 
   // FAB mobile "+"
   $('#fab-add').addEventListener('click', () => openEventModal(null, selectedDay));

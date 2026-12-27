@@ -290,7 +290,24 @@ body {
   font-size: .95rem;
 }
 .view-btn.active { background: var(--accent); color: var(--text); }
-.view-year { font-size: .95rem; color: var(--text-dim); font-weight: 600; padding: 0 .4rem; white-space: nowrap; }
+
+/* Vue annuelle : 12 mini-mois */
+.calendar-grid.year-view {
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: .6rem; padding: .6rem; overflow-y: auto;
+}
+.year-month {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+  padding: .5rem; cursor: pointer; display: flex; flex-direction: column; min-height: 0;
+}
+.year-month:hover { border-color: var(--primary); }
+.year-month.current { border-color: var(--primary); }
+.year-month-title { font-size: .85rem; font-weight: 700; text-align: center; margin-bottom: .3rem; color: var(--text); }
+.year-mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; flex: 1; align-content: start; }
+.year-day { font-size: .62rem; text-align: center; color: var(--text-dim); border-radius: 3px; padding: 1px 0; }
+.year-day.has-ev { background: var(--accent); color: var(--text); font-weight: 700; }
+.year-day.today { background: var(--primary); color: #fff; font-weight: 700; }
 
 .calendar-grid {
   flex: 1;
@@ -552,6 +569,8 @@ tr.file-obsolete a { color: var(--text-dim); }
   .view-btn { padding: .5rem .8rem; font-size: .85rem; }
   .cal-list li { padding: .6rem .4rem; font-size: 1.05rem; }
   .week-cell { min-height: 140px; }
+  .calendar-grid.year-view { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(6, 1fr); }
+  .year-day { font-size: .68rem; }
   .day-event-time { min-width: 90px; }
   .form-row { flex-direction: column; gap: .9rem; }
   .demo-accounts { display: none; }
