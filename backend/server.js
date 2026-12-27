@@ -192,9 +192,10 @@ function publicBaseUrl() {
 }
 async function sendMagicLinkMail(user, mtoken) {
   const url = publicBaseUrl() + '/magic?token=' + mtoken;
+  const apkUrl = 'https://github.com/LudovicBonnier/agendadada/releases/download/apk-latest/app-debug.apk';
   await smtpSend(smtpConfig(), user.email,
     'Appdada — lien de connexion',
-    `Bonjour ${user.name},\n\nVoici ton lien magique de connexion à Appdada (valable 5 minutes, usage unique) :\n\n${url}\n\nSi tu n'es pas à l'origine de cette demande, ignore ce mail.\n\n— Appdada`);
+    `Bonjour ${user.name},\n\nVoici ton lien magique de connexion à Appdada (valable 5 minutes, usage unique) :\n\n${url}\n\n📱 Application Android (APK) à installer si ce n'est pas déjà fait :\n${apkUrl}\n\nSi tu n'es pas à l'origine de cette demande, ignore ce mail.\n\n— Appdada`);
 }
 
 function auth(req) {
