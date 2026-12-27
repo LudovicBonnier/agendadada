@@ -70,6 +70,31 @@ function readBody(req, limit = 15e6) {
 const UPLOADS = path.join(__dirname, 'uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });
 
+// --- Chiffrement AES-256-GCM du secret SMTP (clé locale, hors repo) ---
+const KEY_FILE = path.join(__dirname, '.appkey');
+function appKey() {
+  if (fs.existsSync(KEY_FILE)) return fs.readFileSync(KEY_FILE);
+  const k = crypto.randomBytes(32);
+  fs.writeFileSync(KEY_FILE, k, { mode: 0o600 });
+  try { fs.chmodSync(KEY_FILE, 0o600); } catch {}
+  return k;
+}
+function encSecret(plain) {
+  if (!plain) return '';
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', appKey(), iv);
+  const ct = Buffer.concat([c.update(String(plain), 'utf8'), c.final()]);
+  return 'enc:v1:' + iv.toString('base64') + ':' + c.getAuthTag().toString('base64') + ':' + ct.toString('base64');
+}
+function decSecret(stored) {
+  if (!stored) return '';
+  if (!stored.startsWith('enc:v1:')) return stored; // ancien clair -> sera re-chiffré à la prochaine sauvegarde
+  const [, iv, tag, ct] = stored.split(':');
+  const d = crypto.createDecipheriv('aes-256-gcm', appKey(), Buffer.from(iv, 'base64'));
+  d.setAuthTag(Buffer.from(tag, 'base64'));
+  return Buffer.concat([d.update(Buffer.from(ct, 'base64')), d.final()]).toString('utf8');
+}
+
 // --- Envoi de mail SMTP minimal (zéro dépendance) ---
 // cfg: { host, port, secure ('tls' = 465 implicite / 'starttls' = 587), user, pass, from }
 function smtpSend(cfg, to, subject, text) {
@@ -152,7 +177,7 @@ function smtpConfig() {
   const s = db.getSettings();
   return {
     host: s.smtp_host, port: s.smtp_port || '465', secure: s.smtp_secure || 'tls',
-    user: s.smtp_user, pass: s.smtp_pass, from: s.smtp_from || s.smtp_user
+    user: s.smtp_user, pass: decSecret(s.smtp_pass), from: s.smtp_from || s.smtp_user
   };
 }
 function publicBaseUrl() {
@@ -278,15 +303,20 @@ const server = http.createServer(async (req, res) => {
   if (p.startsWith('/api/') && !user && p !== '/api/login' && p !== '/api/register') return json(res, 401, { error: 'Non authentifié' });
 
   if (p === '/api/settings' && m === 'GET') {
-    return json(res, 200, db.getSettings());
+    const s = db.getSettings();
+    const safe = { ...s };
+    // ne jamais renvoyer le secret SMTP en clair (masqué si renseigné)
+    safe.smtp_pass = s.smtp_pass ? '••••••••' : '';
+    return json(res, 200, safe);
   }
   if (p === '/api/settings' && m === 'PUT') {
     if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
     const b = await readBody(req);
     if (b.school_zone) db.setSetting('school_zone', b.school_zone);
-    for (const k of ['smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_pass', 'smtp_from', 'public_url']) {
+    for (const k of ['smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_from', 'public_url']) {
       if (b[k] !== undefined) db.setSetting(k, b[k]);
     }
+    if (b.smtp_pass !== undefined) db.setSetting('smtp_pass', b.smtp_pass ? encSecret(b.smtp_pass) : '');
     log(user, 'settings_update', Object.keys(b).join(','));
     return json(res, 200, db.getSettings());
   }

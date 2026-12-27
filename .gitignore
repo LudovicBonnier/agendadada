@@ -1,3 +1,4 @@
 backend/data.json
 backend/uploads/
+backend/.appkey
 *.log
