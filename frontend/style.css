@@ -323,7 +323,7 @@ body {
   flex: 1;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: auto repeat(6, 1fr);
+  grid-template-rows: 34px repeat(6, minmax(80px, 1fr));
   overflow-y: auto;
 }
 .cal-dow {
