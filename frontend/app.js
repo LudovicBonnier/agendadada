@@ -257,7 +257,7 @@ function renderYearView() {
   updateViewLabel();
   const grid = $('#calendar');
   grid.innerHTML = '';
-  grid.classList.add('year-view');
+  grid.className = 'calendar-grid year-view';
   const year = currentDate.getFullYear();
   const today = new Date();
   const monthEvents = {};
@@ -318,7 +318,7 @@ function timeGrid(days) {
   const bounds = dayBounds();
   const grid = $('#calendar');
   grid.innerHTML = '';
-  grid.classList.add('time-grid');
+  grid.className = 'calendar-grid time-grid';
   grid.style.setProperty('--ndays', days.length);
   grid.style.setProperty('--nhours', bounds.end - bounds.start + 1);
   const head = document.createElement('div');
