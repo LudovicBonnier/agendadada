@@ -88,11 +88,16 @@ function encSecret(plain) {
 }
 function decSecret(stored) {
   if (!stored) return '';
-  if (!stored.startsWith('enc:v1:')) return stored; // ancien clair -> sera re-chiffré à la prochaine sauvegarde
-  const [, iv, tag, ct] = stored.split(':');
-  const d = crypto.createDecipheriv('aes-256-gcm', appKey(), Buffer.from(iv, 'base64'));
-  d.setAuthTag(Buffer.from(tag, 'base64'));
-  return Buffer.concat([d.update(Buffer.from(ct, 'base64')), d.final()]).toString('utf8');
+  if (!stored.startsWith('enc:v1:')) return stored; // ancien clair -> re-chiffré à la prochaine sauvegarde
+  try {
+    const [, iv, tag, ct] = stored.split(':');
+    const d = crypto.createDecipheriv('aes-256-gcm', appKey(), Buffer.from(iv, 'base64'));
+    d.setAuthTag(Buffer.from(tag, 'base64'));
+    return Buffer.concat([d.update(Buffer.from(ct, 'base64')), d.final()]).toString('utf8');
+  } catch (e) {
+    console.error('decSecret: déchiffrement impossible (clé changée ?) — mot de passe SMTP à resaisir');
+    return '';
+  }
 }
 
 // --- Envoi de mail SMTP minimal (zéro dépendance) ---
