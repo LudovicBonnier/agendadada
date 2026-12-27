@@ -4,6 +4,8 @@ let token = localStorage.getItem('app_token');
 let currentUser = JSON.parse(localStorage.getItem('app_user') || 'null');
 let allMembers = [];
 let allCategories = [];
+let allExternalCals = [];
+let visibleExternal = new Set(JSON.parse(localStorage.getItem('appdada_ext_visible') || 'null') || []);
 let allEvents = [];
 let visibleCalendars = new Set();   // ids membres
 let visibleCategories = new Set();  // ids catégories
@@ -98,8 +100,10 @@ async function showApp() {
 async function loadMembers() {
   allMembers = await api('/api/members');
   try { allCategories = await api('/api/categories'); } catch { allCategories = []; }
+  try { allExternalCals = await api('/api/external-calendars'); } catch { allExternalCals = []; }
   visibleCalendars = new Set(allMembers.map(m => m.id));
   visibleCategories = new Set(allCategories.map(c => c.id));
+  if (!localStorage.getItem('appdada_ext_visible')) visibleExternal = new Set(allExternalCals.map(c => c.id));
 }
 
 function renderSidebar() {
@@ -136,6 +140,26 @@ function renderSidebar() {
       li.addEventListener('click', (e) => { if (e.target !== cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); } });
       sharedList.appendChild(li);
     });
+    // Calendriers externes (iCal)
+    allExternalCals.forEach(c => {
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="cal-dot" style="background:${c.color}"></span> 🌐 ${c.name} <input type="checkbox" class="cal-check" ${visibleExternal.has(c.id)?'checked':''} data-ext="${c.id}">` +
+        (currentUser.role === 'admin' || c.added_by === currentUser.id ? `<button class="mini-btn ext-del" data-id="${c.id}" title="Supprimer" style="margin-left:.3rem">🗑</button>` : '');
+      const cb = li.querySelector('input');
+      cb.addEventListener('change', () => {
+        if (cb.checked) visibleExternal.add(c.id); else visibleExternal.delete(c.id);
+        localStorage.setItem('appdada_ext_visible', JSON.stringify([...visibleExternal]));
+        renderCalendar();
+      });
+      li.addEventListener('click', (e) => { if (e.target !== cb && !e.target.classList.contains('ext-del')) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); } });
+      li.querySelectorAll('.ext-del').forEach(b => b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!confirm('Supprimer ce calendrier externe ?')) return;
+        await api(`/api/external-calendars/${b.dataset.id}`, { method: 'DELETE' });
+        await loadMembers(); renderSidebar(); loadEvents().then(renderCalendar);
+      }));
+      sharedList.appendChild(li);
+    });
   }
 }
 
@@ -170,6 +194,7 @@ async function loadEvents() {
 function visibleEventsForDay(dayStr) {
   return allEvents.filter(ev => {
     if (ev.start_time.slice(0, 10) !== dayStr) return false;
+    if (ev.source === 'external') return visibleExternal.has(ev.ext_cal);
     const catOk = !ev.category_id || visibleCategories.has(ev.category_id);
     const memOk = ev.members.some(m => visibleCalendars.has(m.id));
     return catOk && memOk;
@@ -179,6 +204,13 @@ function visibleEventsForDay(dayStr) {
 function eventEl(ev) {
   const el = document.createElement('div');
   el.className = 'cal-event';
+  if (ev.source === 'external') {
+    el.style.background = ev.ext_cal_color || '#8899aa';
+    el.textContent = `🌐 ${ev.all_day ? '' : fmtTime(ev.start_time) + ' '}${ev.title}`;
+    el.title = `${ev.title}\n${fmtTime(ev.start_time)} - ${fmtTime(ev.end_time)}\nAgenda externe : ${ev.ext_cal_name}`;
+    el.addEventListener('click', e => { e.stopPropagation(); alert(`🌐 ${ev.title}\n${ev.all_day ? 'Toute la journée' : fmtTime(ev.start_time) + ' – ' + fmtTime(ev.end_time)}\nAgenda externe : ${ev.ext_cal_name} (lecture seule)`); });
+    return el;
+  }
   const owner = ev.category ? ev.category.name : ev.creator_name;
   el.style.background = (ev.category && ev.category.color) || ev.creator_color || '#666';
   el.textContent = `${ev.all_day ? '' : fmtTime(ev.start_time) + ' '}${ev.title}`;
@@ -234,7 +266,7 @@ function renderYearView() {
     const daysInMonth = new Date(year, mIdx + 1, 0).getDate();
     for (let i = 0; i < offset; i++) mini.appendChild(document.createElement('span'));
     const evDays = new Set((monthEvents[`${year}-${String(mIdx + 1).padStart(2, '0')}`] || [])
-      .filter(ev => { const c = !ev.category_id || visibleCategories.has(ev.category_id); const mm = ev.members.some(x => visibleCalendars.has(x.id)); return c && mm; })
+      .filter(ev => { if (ev.source === 'external') return visibleExternal.has(ev.ext_cal); const c = !ev.category_id || visibleCategories.has(ev.category_id); const mm = (ev.members||[]).some(x => visibleCalendars.has(x.id)); return c && mm; })
       .map(ev => ev.start_time.slice(8, 10)));
     for (let d = 1; d <= daysInMonth; d++) {
       const s = document.createElement('span');
@@ -301,8 +333,11 @@ function renderDayView() {
     row.style.borderLeft = `4px solid ${(ev.category && ev.category.color) || ev.creator_color || '#666'}`;
     row.innerHTML = `<div class="day-event-time">${ev.all_day ? 'Toute la journée' : `${fmtTime(ev.start_time)} – ${fmtTime(ev.end_time)}`}</div>
       <div class="day-event-main"><strong>${ev.title}</strong>${ev.location ? ` · 📍 ${ev.location}` : ''}<br>
-      <small>Propriétaire : ${ev.category ? ev.category.name : ev.creator_name} · ${ev.members.map(m=>m.name).join(', ')}</small></div>`;
-    row.addEventListener('click', () => openEventModal(ev));
+      <small>${ev.source === 'external' ? '🌐 Agenda externe : ' + ev.ext_cal_name : 'Propriétaire : ' + (ev.category ? ev.category.name : ev.creator_name) + ' · ' + (ev.members||[]).map(m=>m.name).join(', ')}</small></div>`;
+    row.addEventListener('click', () => {
+      if (ev.source === 'external') { alert(`🌐 ${ev.title}\n${ev.all_day ? 'Toute la journée' : fmtTime(ev.start_time) + ' – ' + fmtTime(ev.end_time)}\nAgenda externe : ${ev.ext_cal_name} (lecture seule)`); return; }
+      openEventModal(ev);
+    });
     wrap.appendChild(row);
   });
   wrap.addEventListener('click', () => { selectedDay = new Date(currentDate); openEventModal(null, currentDate); });
@@ -975,6 +1010,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Bascule Mois / Semaine / Jour / Année
   $$('.view-btn').forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.view)));
+
+  // Ajouter un calendrier externe iCal (bouton ＋ de "Autres agendas")
+  $('#add-shared').addEventListener('click', async () => {
+    const url = prompt('URL du calendrier iCal (https://...) :');
+    if (!url || !/^https?:\/\//i.test(url)) return;
+    const name = prompt('Nom de cet agenda :', 'Agenda externe') || 'Agenda externe';
+    const color = prompt('Couleur (code hexa) :', '#8899aa') || '#8899aa';
+    try {
+      await api('/api/external-calendars', { method: 'POST', body: JSON.stringify({ name, url, color }) });
+      await loadMembers(); renderSidebar();
+      loadEvents().then(renderCalendar);
+    } catch (e) { alert('❌ ' + e.message); }
+  });
 
   // FAB mobile "+"
   $('#fab-add').addEventListener('click', () => openEventModal(null, selectedDay));

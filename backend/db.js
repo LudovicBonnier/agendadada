@@ -8,11 +8,12 @@ const DATA_FILE = path.join(__dirname, 'data.json');
 const TMP_FILE = DATA_FILE + '.tmp';
 
 function load() {
-  const empty = { users: [], events: [], event_members: [], categories: [], sessions: {}, magic_tokens: {}, audit: [], settings: { school_zone: 'A' } };
+  const empty = { users: [], events: [], event_members: [], categories: [], external_calendars: [], sessions: {}, magic_tokens: {}, audit: [], settings: { school_zone: 'A' } };
   if (fs.existsSync(DATA_FILE)) {
     try {
       const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       if (!d.categories) d.categories = [];
+      if (!d.external_calendars) d.external_calendars = [];
       if (!d.sessions) d.sessions = {};
       if (!d.magic_tokens) d.magic_tokens = {};
       if (!d.audit) d.audit = [];
@@ -113,6 +114,11 @@ module.exports = {
     save(db);
   },
   getAudit() { return db.audit || []; },
+  // Calendriers externes (iCal)
+  getExternalCalendars() { return db.external_calendars; },
+  getExternalCalendar(id) { return db.external_calendars.find(c => c.id === id); },
+  addExternalCalendar(c) { db.external_calendars.push(c); save(db); },
+  deleteExternalCalendar(id) { db.external_calendars = db.external_calendars.filter(c => c.id !== id); save(db); },
   prepare(sql) {
     return {
       get: (...params) => {

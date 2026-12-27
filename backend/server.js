@@ -235,6 +235,65 @@ function log(user, action, detail) {
   try { db.addAudit(user ? user.id : null, action, detail); } catch {}
 }
 
+// --- Calendriers externes iCal ---
+const icsCache = {}; // url -> { ts, events }
+function unfoldICS(text) {
+  return text.replace(/\r?\n[ \t]/g, '');
+}
+function parseICSDate(val, params) {
+  // val: 20270115T183000Z | 20270115T183000 | 20270115
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(val);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, s, z] = m;
+  if (h === undefined) { // date seule
+    const dt = new Date(+y, +mo - 1, +d);
+    return { iso: dt.toISOString(), all_day: true };
+  }
+  if (z === 'Z') return { iso: new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)).toISOString(), all_day: false };
+  const dt = new Date(+y, +mo - 1, +d, +h, +mi, +s); // heure flottante = locale serveur
+  return { iso: dt.toISOString(), all_day: false };
+}
+function parseICS(text) {
+  const lines = unfoldICS(text).split(/\r?\n/);
+  const events = [];
+  let cur = null;
+  for (const line of lines) {
+    if (line === 'BEGIN:VEVENT') { cur = {}; continue; }
+    if (line === 'END:VEVENT') { if (cur && cur.start) events.push(cur); cur = null; continue; }
+    if (!cur) continue;
+    const idx = line.indexOf(':');
+    if (idx < 0) continue;
+    const nameParams = line.slice(0, idx);
+    const value = line.slice(idx + 1);
+    const name = nameParams.split(';')[0].toUpperCase();
+    const params = nameParams.slice(name.length);
+    if (name === 'UID') cur.uid = value;
+    else if (name === 'SUMMARY') cur.title = value.replace(/\\,/g, ',').replace(/\\n/g, ' ').replace(/\\\\/g, '\\');
+    else if (name === 'DTSTART') { const p = parseICSDate(value, params); if (p) { cur.start = p.iso; cur.all_day = p.all_day; } }
+    else if (name === 'DTEND') { const p = parseICSDate(value, params); if (p) cur.end = p.iso; }
+    else if (name === 'DESCRIPTION') cur.description = value.replace(/\\n/g, ' ').slice(0, 300);
+  }
+  return events.map((e, i) => ({
+    id: 'ext:' + (e.uid || i), title: e.title || '(sans titre)', description: e.description || '',
+    start_time: e.start, end_time: e.end || e.start, all_day: e.all_day ? 1 : 0,
+    source: 'external', ext_cal: null
+  })).filter(e => e.start_time);
+}
+async function fetchExternalEvents(cal) {
+  const now = Date.now();
+  if (icsCache[cal.url] && now - icsCache[cal.url].ts < 10 * 60 * 1000) return icsCache[cal.url].events;
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const res = await fetch(cal.url, { signal: ctrl.signal, headers: { 'User-Agent': 'Appdada/1.0' } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    const events = parseICS(text).map(e => ({ ...e, ext_cal: cal.id, ext_cal_name: cal.name, ext_cal_color: cal.color }));
+    icsCache[cal.url] = { ts: now, events };
+    return events;
+  } finally { clearTimeout(t); }
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
@@ -387,7 +446,35 @@ const server = http.createServer(async (req, res) => {
 
   if (p === '/api/events' && m === 'GET') {
     const from = url.searchParams.get('from'), to = url.searchParams.get('to'), member = url.searchParams.get('member');
-    return json(res, 200, db.getEventsWithMembers(from, to, member));
+    const events = db.getEventsWithMembers(from, to, member);
+    // Fusion des calendriers externes (iCal) sur la plage demandée
+    const extCals = db.getExternalCalendars();
+    const extEvents = (await Promise.all(extCals.map(c => fetchExternalEvents(c).catch(() => []))))
+      .flat()
+      .filter(e => (!from || e.end_time >= from) && (!to || e.start_time <= to));
+    return json(res, 200, [...events, ...extEvents]);
+  }
+
+  // --- Calendriers externes iCal ---
+  if (p === '/api/external-calendars' && m === 'GET') {
+    return json(res, 200, db.getExternalCalendars().map(c => ({ id: c.id, name: c.name, url: c.url, color: c.color, added_by: c.added_by })));
+  }
+  if (p === '/api/external-calendars' && m === 'POST') {
+    const b = await readBody(req);
+    if (!b.url || !/^https?:\/\//i.test(b.url)) return json(res, 400, { error: 'URL iCal (http/https) requise' });
+    const cal = { id: crypto.randomUUID(), name: (b.name || 'Agenda externe').slice(0, 60), url: b.url.slice(0, 500), color: b.color || '#8899aa', added_by: user.id, added_at: new Date().toISOString() };
+    db.addExternalCalendar(cal);
+    log(user, 'extcal_add', cal.name + ' ' + cal.url);
+    return json(res, 201, cal);
+  }
+  const xm = p.match(/^\/api\/external-calendars\/([a-f0-9-]+)$/);
+  if (xm && m === 'DELETE') {
+    const cal = db.getExternalCalendar(xm[1]);
+    if (!cal) return json(res, 404, { error: 'Calendrier introuvable' });
+    if (user.role !== 'admin' && cal.added_by !== user.id) return json(res, 403, { error: 'Droits insuffisants' });
+    db.deleteExternalCalendar(xm[1]);
+    log(user, 'extcal_delete', cal.name);
+    return json(res, 200, { success: true });
   }
 
   // --- Catégories d'événements (admin gère, tous les membres voient) ---
