@@ -389,7 +389,7 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   const m = req.method;
 
-  if (m === 'OPTIONS') return json(res, 204, {});
+  if (m === 'OPTIONS' && !(p === '/caldav' || p.startsWith('/caldav/'))) return json(res, 204, {});
 
   // ===== API =====
   if (p === '/api/login' && m === 'POST') {
