@@ -318,7 +318,12 @@ function timeGrid(days) {
   grid.style.setProperty('--nhours', bounds.end - bounds.start + 1);
   const head = document.createElement('div');
   head.className = 'tg-head';
-  head.innerHTML = '<div class="tg-corner"></div>' + days.map(d => `<div class="tg-dayhead${d.date.toDateString() === new Date().toDateString() ? ' today' : ''}">${d.label}</div>`).join('');
+  head.innerHTML = '<div class="tg-corner"></div>' + days.map((d, i) => `<div class="tg-dayhead${d.date.toDateString() === new Date().toDateString() ? ' today' : ''}" data-i="${i}">${d.label}</div>`).join('');
+  head.querySelectorAll('.tg-dayhead').forEach(h => h.addEventListener('click', () => {
+    selectedDay = new Date(days[+h.dataset.i].date);
+    currentDate = new Date(days[+h.dataset.i].date);
+    setView('day');
+  }));
   grid.appendChild(head);
   const body = document.createElement('div');
   body.className = 'tg-body';
