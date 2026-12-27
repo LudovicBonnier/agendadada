@@ -43,6 +43,11 @@ jobs:
       - name: Générer le projet Android
         run: npx cap add android
 
+      - name: Icônes/splash Android depuis resources/icon.svg
+        run: |
+          npm install @capacitor/assets
+          npx @capacitor/assets generate --android
+
       - name: Sync + local.properties
         run: |
           npx cap sync android
