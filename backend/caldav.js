@@ -95,7 +95,7 @@ function parseICSEvent(text) {
   const parseDt = (v, params) => {
     if (!v) return null;
     const allDay = /VALUE=DATE/i.test(params || '');
-    const d = v.replace(/[-:]/g, '').replace(/Z$/, '');
+    const d = v.replace(/[-:]/g, '').replace(/^(\d{8})T/, '$1').replace(/Z$/i, '');
     if (allDay) return { iso: d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8) + 'T00:00:00', all_day: true };
     return { iso: d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8) + 'T' + d.slice(8, 10) + ':' + d.slice(10, 12) + ':' + (d.slice(12, 14) || '00'), all_day: false };
   };
