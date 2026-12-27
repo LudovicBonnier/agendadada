@@ -147,6 +147,14 @@
         <label>Email (non modifiable)
           <input type="email" id="profile-email" readonly style="opacity:.6;padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">
         </label>
+        <div class="form-row">
+          <label>Journée de
+            <input type="number" id="profile-day-start" min="0" max="23" style="padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">
+          </label>
+          <label>à
+            <input type="number" id="profile-day-end" min="1" max="23" style="padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">
+          </label>
+        </div>
         <div class="modal-actions">
           <span id="profile-msg"></span>
           <button type="submit" class="btn-primary">💾 Enregistrer</button>

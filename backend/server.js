@@ -324,7 +324,7 @@ const server = http.createServer(async (req, res) => {
     }
     const token = db.createSession(user.id, req.headers['user-agent']);
     log(user, 'login', (req.headers['user-agent'] || '').slice(0, 120));
-    return json(res, 200, { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color, avatar: user.avatar || null } });
+    return json(res, 200, { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color, avatar: user.avatar || null, day_start: user.day_start ?? 8, day_end: user.day_end ?? 22 } });
   }
 
   // --- Lien magique : envoyé PAR MAIL à l'adresse du compte (jamais affiché), valable 5 min ---
@@ -408,9 +408,12 @@ const server = http.createServer(async (req, res) => {
     const u = db._data.users.find(x => x.id === user.id);
     if (!u) return json(res, 404, { error: 'Introuvable' });
     if (b.name) u.name = String(b.name).slice(0, 60);
+    if (b.day_start !== undefined) u.day_start = Math.min(23, Math.max(0, parseInt(b.day_start, 10) || 0));
+    if (b.day_end !== undefined) u.day_end = Math.min(23, Math.max(1, parseInt(b.day_end, 10) || 23));
+    if (u.day_start >= u.day_end) { u.day_start = 8; u.day_end = 22; }
     db._save();
-    log(user, 'profile_update', 'name=' + u.name);
-    return json(res, 200, { id: u.id, name: u.name, email: u.email, role: u.role, color: u.color, avatar: u.avatar || null });
+    log(user, 'profile_update', 'name=' + u.name + ' hours=' + u.day_start + '-' + u.day_end);
+    return json(res, 200, { id: u.id, name: u.name, email: u.email, role: u.role, color: u.color, avatar: u.avatar || null, day_start: u.day_start ?? 8, day_end: u.day_end ?? 22 });
   }
   if (p === '/api/profile/avatar' && m === 'POST') {
     const b = await readBody(req, 3e6);

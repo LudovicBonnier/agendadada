@@ -297,58 +297,95 @@ function setView(v) {
   loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
 }
 
-function renderWeekView() {
-  updateViewLabel();
+// Grille horaire : fraction de la journée entre dayStart et dayEnd
+function dayBounds() {
+  const s = Math.min(23, Math.max(0, parseInt(currentUser?.day_start ?? 8, 10) || 0));
+  const e = Math.min(23, Math.max(s + 1, parseInt(currentUser?.day_end ?? 22, 10) || 22));
+  return { start: s, end: e };
+}
+function hourFrac(iso, bounds) {
+  const d = new Date(iso);
+  return ((d.getHours() * 60 + d.getMinutes()) - bounds.start * 60) / ((bounds.end - bounds.start) * 60);
+}
+
+function timeGrid(days) {
+  // days: [{date, label}]
+  const bounds = dayBounds();
   const grid = $('#calendar');
   grid.innerHTML = '';
-  grid.classList.add('week-view');
+  grid.classList.add('time-grid');
+  grid.style.setProperty('--ndays', days.length);
+  grid.style.setProperty('--nhours', bounds.end - bounds.start + 1);
+  const head = document.createElement('div');
+  head.className = 'tg-head';
+  head.innerHTML = '<div class="tg-corner"></div>' + days.map(d => `<div class="tg-dayhead${d.date.toDateString() === new Date().toDateString() ? ' today' : ''}">${d.label}</div>`).join('');
+  grid.appendChild(head);
+  const body = document.createElement('div');
+  body.className = 'tg-body';
+  const hoursCol = document.createElement('div');
+  hoursCol.className = 'tg-hours';
+  for (let h = bounds.start; h <= bounds.end; h++) {
+    const l = document.createElement('div');
+    l.className = 'tg-hour-label';
+    l.textContent = h + 'h';
+    hoursCol.appendChild(l);
+  }
+  body.appendChild(hoursCol);
+  days.forEach(d => {
+    const col = document.createElement('div');
+    col.className = 'tg-day' + (d.date.toDateString() === new Date().toDateString() ? ' today' : '');
+    const dayStr = d.date.toISOString().slice(0, 10);
+    const evs = visibleEventsForDay(dayStr);
+    // événements "toute la journée" en haut
+    const allday = evs.filter(e => e.all_day);
+    if (allday.length) {
+      const strip = document.createElement('div');
+      strip.className = 'tg-allday';
+      allday.forEach(ev => {
+        const b = document.createElement('div');
+        b.className = 'cal-event';
+        b.style.background = ev.source === 'external' ? (ev.ext_cal_color || '#8899aa') : ((ev.category && ev.category.color) || ev.creator_color || '#666');
+        b.textContent = '🎉 ' + ev.title;
+        b.addEventListener('click', e => { e.stopPropagation(); if (ev.source === 'external') alert('🌐 ' + ev.title + ' — ' + ev.ext_cal_name); else openEventModal(ev); });
+        strip.appendChild(b);
+      });
+      col.appendChild(strip);
+    }
+    evs.filter(e => !e.all_day).forEach(ev => {
+      const f0 = Math.max(0, hourFrac(ev.start_time, bounds));
+      const f1 = Math.min(1, Math.max(f0 + 0.02, hourFrac(ev.end_time, bounds)));
+      const el = document.createElement('div');
+      el.className = 'cal-event tg-event';
+      el.style.top = (f0 * 100) + '%';
+      el.style.height = ((f1 - f0) * 100) + '%';
+      el.style.background = ev.source === 'external' ? (ev.ext_cal_color || '#8899aa') : ((ev.category && ev.category.color) || ev.creator_color || '#666');
+      el.textContent = fmtTime(ev.start_time) + ' ' + ev.title;
+      el.title = `${ev.title}\n${fmtTime(ev.start_time)} - ${fmtTime(ev.end_time)}`;
+      el.addEventListener('click', e => { e.stopPropagation(); if (ev.source === 'external') alert('🌐 ' + ev.title + ' — ' + ev.ext_cal_name); else openEventModal(ev); });
+      col.appendChild(el);
+    });
+    col.addEventListener('click', () => { selectedDay = new Date(d.date); openEventModal(null, d.date); });
+    body.appendChild(col);
+  });
+  grid.appendChild(body);
+}
+
+function renderWeekView() {
+  updateViewLabel();
   const monday = new Date(currentDate);
   monday.setDate(currentDate.getDate() - ((currentDate.getDay() + 6) % 7));
-  const today = new Date();
-  DAYS.forEach((d, i) => {
-    const day = new Date(monday); day.setDate(monday.getDate() + i);
-    const el = document.createElement('div');
-    el.className = 'cal-dow';
-    el.textContent = `${d} ${day.getDate()}`;
-    if (day.toDateString() === today.toDateString()) el.classList.add('today');
-    grid.appendChild(el);
-  });
+  const days = [];
   for (let i = 0; i < 7; i++) {
     const day = new Date(monday); day.setDate(monday.getDate() + i);
-    const cell = document.createElement('div');
-    cell.className = 'cal-cell week-cell';
-    if (day.toDateString() === today.toDateString()) cell.classList.add('today');
-    visibleEventsForDay(day.toISOString().slice(0, 10)).forEach(ev => cell.appendChild(eventEl(ev)));
-    cell.addEventListener('click', () => { selectedDay = new Date(day); openEventModal(null, day); });
-    grid.appendChild(cell);
+    days.push({ date: day, label: `${DAYS[i]} ${day.getDate()}` });
   }
+  timeGrid(days);
 }
 
 function renderDayView() {
   updateViewLabel();
-  const grid = $('#calendar');
-  grid.innerHTML = '';
-  grid.classList.add('day-view');
-  const dayStr = currentDate.toISOString().slice(0, 10);
-  const evs = visibleEventsForDay(dayStr).sort((a, b) => a.start_time.localeCompare(b.start_time));
-  const wrap = document.createElement('div');
-  wrap.className = 'day-list';
-  if (!evs.length) wrap.innerHTML = '<p class="day-empty">Aucun événement ce jour. Touchez pour en créer un 👆</p>';
-  evs.forEach(ev => {
-    const row = document.createElement('div');
-    row.className = 'day-event';
-    row.style.borderLeft = `4px solid ${(ev.category && ev.category.color) || ev.creator_color || '#666'}`;
-    row.innerHTML = `<div class="day-event-time">${ev.all_day ? 'Toute la journée' : `${fmtTime(ev.start_time)} – ${fmtTime(ev.end_time)}`}</div>
-      <div class="day-event-main"><strong>${ev.title}</strong>${ev.location ? ` · 📍 ${ev.location}` : ''}<br>
-      <small>${ev.source === 'external' ? '🌐 Agenda externe : ' + ev.ext_cal_name : 'Propriétaire : ' + (ev.category ? ev.category.name : ev.creator_name) + ' · ' + (ev.members||[]).map(m=>m.name).join(', ')}</small></div>`;
-    row.addEventListener('click', () => {
-      if (ev.source === 'external') { alert(`🌐 ${ev.title}\n${ev.all_day ? 'Toute la journée' : fmtTime(ev.start_time) + ' – ' + fmtTime(ev.end_time)}\nAgenda externe : ${ev.ext_cal_name} (lecture seule)`); return; }
-      openEventModal(ev);
-    });
-    wrap.appendChild(row);
-  });
-  wrap.addEventListener('click', () => { selectedDay = new Date(currentDate); openEventModal(null, currentDate); });
-  grid.appendChild(wrap);
+  const d = new Date(currentDate);
+  timeGrid([{ date: d, label: `${DAYS[(d.getDay() + 6) % 7]} ${d.getDate()} ${MONTHS[d.getMonth()]}` }]);
 }
 
 function renderMonthView() {
@@ -358,7 +395,7 @@ function renderMonthView() {
 
   const grid = $('#calendar');
   grid.innerHTML = '';
-  grid.classList.remove('week-view', 'day-view');
+  grid.classList.remove('week-view', 'day-view', 'time-grid');
 
   DAYS.forEach(d => {
     const el = document.createElement('div');
@@ -955,6 +992,8 @@ async function openProfile() {
   $('#profile-dropdown').classList.add('hidden');
   $('#profile-name').value = currentUser.name;
   $('#profile-email').value = currentUser.email;
+  $('#profile-day-start').value = currentUser.day_start ?? 8;
+  $('#profile-day-end').value = currentUser.day_end ?? 22;
   const prev = $('#profile-avatar-preview'), ph = $('#profile-avatar-placeholder');
   if (currentUser.avatar) { prev.src = `/api/avatar/${currentUser.id}`; prev.classList.remove('hidden'); ph.classList.add('hidden'); }
   else { prev.classList.add('hidden'); ph.classList.remove('hidden'); }
@@ -973,7 +1012,11 @@ async function saveProfile(e) {
       const data = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
       await api('/api/profile/avatar', { method: 'POST', body: JSON.stringify({ data }) });
     }
-    const r = await api('/api/profile', { method: 'PUT', body: JSON.stringify({ name: $('#profile-name').value }) });
+    const r = await api('/api/profile', { method: 'PUT', body: JSON.stringify({
+      name: $('#profile-name').value,
+      day_start: parseInt($('#profile-day-start').value, 10),
+      day_end: parseInt($('#profile-day-end').value, 10)
+    }) });
     currentUser = { ...currentUser, ...r };
     localStorage.setItem('app_user', JSON.stringify(currentUser));
     renderTopbarAvatar();

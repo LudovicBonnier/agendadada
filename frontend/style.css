@@ -536,22 +536,25 @@ tr.file-obsolete a { color: var(--text-dim); }
 }
 .fab-add:active { transform: scale(.93); }
 
-/* Vues semaine & jour */
-.calendar-grid.week-view { grid-template-rows: auto 1fr; }
-.week-cell { min-height: 220px; }
-.cal-dow.today { color: var(--primary); font-weight: 700; }
-.day-list { grid-column: 1 / -1; overflow-y: auto; padding: .6rem; display: flex; flex-direction: column; gap: .5rem; }
-.day-empty { color: var(--text-dim); text-align: center; margin-top: 2rem; }
-.day-event {
-  display: flex; gap: .8rem; align-items: center;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: .7rem .9rem;
-  cursor: pointer;
+/* Vues semaine & jour en grille horaire */
+.calendar-grid.time-grid { display: flex; flex-direction: column; overflow-y: auto; }
+.tg-head { display: grid; grid-template-columns: 52px repeat(var(--ndays, 7), 1fr); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.tg-corner { border-right: 1px solid var(--border); }
+.tg-dayhead { text-align: center; font-size: .8rem; font-weight: 600; color: var(--text-dim); padding: .4rem 0; border-right: 1px solid var(--border); }
+.tg-dayhead.today { color: var(--primary); }
+.tg-body { display: grid; grid-template-columns: 52px repeat(var(--ndays, 7), 1fr); flex: 1; min-height: 0; }
+.tg-hours { border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+.tg-hour-label { flex: 1; font-size: .62rem; color: var(--text-dim); text-align: right; padding-right: 4px; border-bottom: 1px solid var(--border); }
+.tg-day { position: relative; border-right: 1px solid var(--border); background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(100% / var(--nhours, 15) - 1px), var(--border) calc(100% / var(--nhours, 15))); }
+.tg-day.today { background-color: var(--bg-hover); }
+.tg-allday { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: 2px; background: var(--bg-card); }
+.tg-event { position: absolute; left: 2px; right: 2px; font-size: .68rem; padding: 1px 4px; border-radius: 5px; overflow: hidden; cursor: pointer; color: #fff; z-index: 1; }
+
+@media (max-width: 768px) {
+  .tg-head, .tg-body { grid-template-columns: 44px repeat(var(--ndays, 7), 1fr); }
+  .tg-event { font-size: .6rem; }
+  .tg-hour-label { font-size: .55rem; }
 }
-.day-event-time { font-size: .85rem; color: var(--text-dim); min-width: 110px; font-weight: 600; }
-.day-event-main { font-size: .95rem; }
 
 @media (max-width: 768px) {
   :root { --sidebar-w: 0px; }
@@ -577,10 +580,8 @@ tr.file-obsolete a { color: var(--text-dim); }
   .btn-today { padding: .55rem .9rem; font-size: .9rem; }
   .view-btn { padding: .5rem .8rem; font-size: .85rem; }
   .cal-list li { padding: .6rem .4rem; font-size: 1.05rem; }
-  .week-cell { min-height: 140px; }
   .calendar-grid.year-view { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(6, minmax(120px, 1fr)); }
   .year-day { font-size: .7rem; }
-  .day-event-time { min-width: 90px; }
   .form-row { flex-direction: column; gap: .9rem; }
   .demo-accounts { display: none; }
   /* Modales plein écran sur mobile */
