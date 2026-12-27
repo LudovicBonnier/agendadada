@@ -364,7 +364,12 @@ function timeGrid(days) {
       el.addEventListener('click', e => { e.stopPropagation(); if (ev.source === 'external') alert('🌐 ' + ev.title + ' — ' + ev.ext_cal_name); else openEventModal(ev); });
       col.appendChild(el);
     });
-    col.addEventListener('click', () => { selectedDay = new Date(d.date); openEventModal(null, d.date); });
+    col.addEventListener('click', () => {
+      // clic sur une colonne jour (semaine/jour) -> ouvre la vue jour de ce jour
+      selectedDay = new Date(d.date);
+      currentDate = new Date(d.date);
+      setView('day');
+    });
     body.appendChild(col);
   });
   grid.appendChild(body);
@@ -442,8 +447,10 @@ function renderMonthView() {
     }
 
     cell.addEventListener('click', () => {
+      // clic sur une cellule du mois -> ouvre la vue semaine de cette semaine
       selectedDay = new Date(cellDate);
-      openEventModal(null, cellDate);
+      currentDate = new Date(cellDate);
+      setView('week');
     });
 
     grid.appendChild(cell);

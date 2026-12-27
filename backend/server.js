@@ -526,8 +526,12 @@ const server = http.createServer(async (req, res) => {
       if (cat && user.role !== 'admin' && !(cat.member_ids || []).includes(user.id) && cat !== fallbackCat) continue;
       const parsed = parseICS(f.ics || '');
       const memberIds = cat ? (cat.member_ids && cat.member_ids.length ? cat.member_ids : [user.id]) : [user.id];
+      const normT = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+      const evKey = e => normT(e.title) + '|' + Math.round(new Date(e.start_time).getTime() / 3600000);
+      const existingKeys = new Set(db._data.events.map(evKey));
       for (const e of parsed) {
-        if (db._data.events.some(ev => ev.import_uid === e.id)) { skipped++; continue; }
+        // dédoublonnage : UID iCal OU même titre normalisé + même heure (±1h)
+        if (db._data.events.some(ev => ev.import_uid === e.id) || existingKeys.has(evKey(e))) { skipped++; continue; }
         const id = crypto.randomUUID();
         const ev = { id, title: e.title, description: e.description || '', start_time: e.start_time,
           end_time: e.end_time || e.start_time, all_day: e.all_day ? 1 : 0, location: '',
