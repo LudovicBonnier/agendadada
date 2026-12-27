@@ -2,6 +2,7 @@
 // Montage : /caldav/  — auth Basic (email + token CalDAV dédié, généré automatiquement).
 // Un calendrier CalDAV = une catégorie dont l'utilisateur est membre.
 // AUCUNE route existante n'est modifiée : ce module n'est appelé que pour p.startsWith('/caldav').
+// Accès données via db._data (JSON) + db._save(), comme le reste du code zero-dep.
 const crypto = require('crypto');
 const db = require('./db');
 
@@ -33,11 +34,11 @@ function authCaldav(req) {
   if (i < 0) return null;
   const email = decoded.slice(0, i).trim().toLowerCase();
   const token = decoded.slice(i + 1);
-  const user = db.prepare('SELECT * FROM users WHERE lower(email) = ?').get(email);
+  const user = db._data.users.find(u => (u.email || '').toLowerCase() === email);
   if (!user) return null;
   if (!user.caldav_token) {
-    db.prepare('UPDATE users SET caldav_token = ? WHERE id = ?').run(crypto.randomUUID() + crypto.randomUUID(), user.id);
-    user.caldav_token = db.prepare('SELECT caldav_token FROM users WHERE id = ?').get(user.id).caldav_token;
+    user.caldav_token = crypto.randomUUID() + crypto.randomUUID();
+    db._save();
   }
   if (user.caldav_token !== token) return null;
   return user;
@@ -49,7 +50,6 @@ function icsDate(iso, allDay) {
   return allDay ? d.slice(0, 8) : d;
 }
 function fold(line) {
-  // repli des lignes > 75 octets (approx UTF-8)
   const out = [];
   let l = line;
   while (Buffer.byteLength(l, 'utf8') > 75) {
@@ -137,7 +137,6 @@ async function handleCaldav(req, res, url) {
   // ---- PROPFIND ----
   if (m === 'PROPFIND') {
     const depth = req.headers['depth'] || '1';
-    // Racine -> home-set
     if (p === '/caldav' || p === '/caldav/') {
       return xml(res, 207, `<?xml version="1.0" encoding="utf-8"?>
 <multistatus xmlns="${DAV}" xmlns:C="${CAL}">
@@ -147,13 +146,11 @@ async function handleCaldav(req, res, url) {
  </prop><status>HTTP/1.1 200 OK</status></propstat></response>
 </multistatus>`);
     }
-    // Home -> liste des calendriers (catégories)
     if (p === '/caldav/' + user.id) {
       const cats = userCategories(user);
       const responses = cats.map(c => ` <response><href>${homePath}${c.id}/</href><propstat><prop>
   <resourcetype><collection/><C:calendar/></resourcetype>
   <displayname>${xmlEsc(c.name)}</displayname>
-  <C:calendar-color>${xmlEsc(c.color || '')}</C:calendar-color>
  </prop><status>HTTP/1.1 200 OK</status></propstat></response>`).join('\n');
       return xml(res, 207, `<?xml version="1.0" encoding="utf-8"?>
 <multistatus xmlns="${DAV}" xmlns:C="${CAL}">
@@ -161,7 +158,6 @@ async function handleCaldav(req, res, url) {
 ${responses}
 </multistatus>`);
     }
-    // Calendrier (catégorie) -> propriétés + liste des événements si depth 1
     const cm = p.match(/^\/caldav\/([^/]+)\/([^/]+)$/);
     if (cm && cm[1] === user.id) {
       const cat = db.getCategory(cm[2]);
@@ -195,7 +191,7 @@ ${evResponses}
       const evs = db._data.events.filter(e => e.category_id === cat.id);
       const data = evs.map(e => {
         const ics = eventToICS(e, user);
-        const inner = ics.split('\r\n').slice(3, -2).join('\r\n'); // contenu du VEVENT seul
+        const inner = ics.split('\r\n').slice(3, -2).join('\r\n'); // VEVENT seul
         return ` <response><href>${homePath}${cat.id}/${e.id}.ics</href><propstat><prop><C:calendar-data>${xmlEsc(inner)}</C:calendar-data><getetag>"${e.updated_at || e.created_at || ''}"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat></response>`;
       }).join('\n');
       return xml(res, 207, `<?xml version="1.0" encoding="utf-8"?>
@@ -222,8 +218,8 @@ ${data}
     if (m === 'DELETE') {
       if (!ev) { res.writeHead(404); return res.end(); }
       if (user.role !== 'admin' && ev.created_by !== user.id && !canWriteCat(user, cat)) { res.writeHead(403); return res.end(); }
-      db.prepare('DELETE FROM events WHERE id = ?').run(evId);
-      db.prepare('DELETE FROM event_members WHERE event_id = ?').run(evId);
+      db._data.events = db._data.events.filter(e => e.id !== evId);
+      db._data.event_members = db._data.event_members.filter(x => x.event_id !== evId);
       db._save();
       res.writeHead(204); return res.end();
     }
@@ -231,25 +227,30 @@ ${data}
       let body = '';
       for await (const chunk of req) body += chunk;
       const parsed = parseICSEvent(body);
-      if (!parsed.uid || !parsed.start) { res.writeHead(400); return res.end('VEVENT invalide'); }
-      // UID attendu = <id>@appdada ; l'id de l'URL fait foi
-      const existing = db._data.events.find(e => e.id === evId && e.category_id === cat.id);
+      if (!parsed.start) { res.writeHead(400); return res.end('VEVENT invalide'); }
       const now = new Date().toISOString();
+      const existing = db._data.events.find(e => e.id === evId && e.category_id === cat.id);
       if (existing) {
         if (user.role !== 'admin' && existing.created_by !== user.id && !canWriteCat(user, cat)) { res.writeHead(403); return res.end(); }
-        db.prepare('UPDATE events SET title=?, description=?, start_time=?, end_time=?, all_day=?, location=?, updated_at=? WHERE id=?')
-          .run(parsed.summary, parsed.description, parsed.start.iso, (parsed.end || parsed.start).iso, parsed.start.all_day ? 1 : 0, parsed.location, now, evId);
-        const cur = db._data.events.find(e => e.id === evId);
-        cur.private = parsed.private ? 1 : 0;
+        existing.title = parsed.summary;
+        existing.description = parsed.description;
+        existing.start_time = parsed.start.iso;
+        existing.end_time = (parsed.end || parsed.start).iso;
+        existing.all_day = parsed.start.all_day ? 1 : 0;
+        existing.location = parsed.location;
+        existing.private = parsed.private ? 1 : 0;
+        existing.updated_at = now;
         db._save();
       } else {
-        db.prepare('INSERT INTO events (id, title, description, start_time, end_time, all_day, location, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .run(evId, parsed.summary, parsed.description, parsed.start.iso, (parsed.end || parsed.start).iso, parsed.start.all_day ? 1 : 0, parsed.location, user.id, now, now);
-        const cur = db._data.events.find(e => e.id === evId);
-        cur.category_id = cat.id;
-        if (parsed.private) cur.private = 1;
+        db._data.events.push({
+          id: evId, title: parsed.summary, description: parsed.description,
+          start_time: parsed.start.iso, end_time: (parsed.end || parsed.start).iso,
+          all_day: parsed.start.all_day ? 1 : 0, location: parsed.location,
+          created_by: user.id, created_at: now, updated_at: now,
+          category_id: cat.id, private: parsed.private ? 1 : 0
+        });
+        db._data.event_members.push({ event_id: evId, user_id: user.id });
         db._save();
-        db.prepare('INSERT OR IGNORE INTO event_members (event_id, user_id) VALUES (?, ?)').run(evId, user.id);
       }
       res.writeHead(existing ? 204 : 201, { 'ETag': `"${now}"` });
       return res.end();

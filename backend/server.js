@@ -492,13 +492,9 @@ const server = http.createServer(async (req, res) => {
   // --- Profil utilisateur (nom + avatar) ---
   // Token CalDAV personnel (pour DAVx⁵) — généré à la volée si absent
   if (p === '/api/profile/caldav-token' && m === 'GET') {
-    const u = db.prepare('SELECT caldav_token FROM users WHERE id = ?').get(user.id);
-    let tok = u && u.caldav_token;
-    if (!tok) {
-      tok = crypto.randomUUID() + crypto.randomUUID();
-      db.prepare('UPDATE users SET caldav_token = ? WHERE id = ?').run(tok, user.id);
-    }
-    return json(res, 200, { token: tok, url: '/caldav/', full_url: (db.getSettings().public_url || '') + '/caldav/' });
+    const u = db._data.users.find(x => x.id === user.id);
+    if (!u.caldav_token) { u.caldav_token = crypto.randomUUID() + crypto.randomUUID(); db._save(); }
+    return json(res, 200, { token: u.caldav_token, url: '/caldav/', full_url: (db.getSettings().public_url || '') + '/caldav/' });
   }
   if (p === '/api/profile' && m === 'PUT') {
     const b = await readBody(req);
