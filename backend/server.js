@@ -315,7 +315,7 @@ const server = http.createServer(async (req, res) => {
     }
     const token = db.createSession(user.id, req.headers['user-agent']);
     log(user, 'login', (req.headers['user-agent'] || '').slice(0, 120));
-    return json(res, 200, { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color } });
+    return json(res, 200, { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color, avatar: user.avatar || null } });
   }
 
   // --- Lien magique : envoyé PAR MAIL à l'adresse du compte (jamais affiché), valable 5 min ---
@@ -366,7 +366,8 @@ const server = http.createServer(async (req, res) => {
   // --- Routes protégées ---
   const user = auth(req);
   const protectedRoutes = p.startsWith('/api/') || p.startsWith('/ics/');
-  if (p.startsWith('/api/') && !user && p !== '/api/login' && p !== '/api/register') return json(res, 401, { error: 'Non authentifié' });
+  // avatar public (servi dans une balise <img>, pas de header Authorization possible)
+  if (p.startsWith('/api/') && !user && !p.startsWith('/api/avatar/') && p !== '/api/login' && p !== '/api/register' && p !== '/api/magic-login') return json(res, 401, { error: 'Non authentifié' });
 
   if (p === '/api/settings' && m === 'GET') {
     const s = db.getSettings();
@@ -388,7 +389,47 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (p === '/api/members' && m === 'GET') {
-    return json(res, 200, db.prepare('SELECT id, name, email, role, color FROM users ORDER BY role, name').all());
+    return json(res, 200, db.prepare('SELECT id, name, email, role, color, avatar FROM users ORDER BY role, name').all()
+      .map(u => ({ ...u, avatar: (db._data.users.find(x => x.id === u.id) || {}).avatar || null })));
+  }
+
+  // --- Profil utilisateur (nom + avatar) ---
+  if (p === '/api/profile' && m === 'PUT') {
+    const b = await readBody(req);
+    const u = db._data.users.find(x => x.id === user.id);
+    if (!u) return json(res, 404, { error: 'Introuvable' });
+    if (b.name) u.name = String(b.name).slice(0, 60);
+    db._save();
+    log(user, 'profile_update', 'name=' + u.name);
+    return json(res, 200, { id: u.id, name: u.name, email: u.email, role: u.role, color: u.color, avatar: u.avatar || null });
+  }
+  if (p === '/api/profile/avatar' && m === 'POST') {
+    const b = await readBody(req, 3e6);
+    const m = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,(.+)$/s.exec(b.data || '');
+    if (!m) return json(res, 400, { error: 'Image base64 invalide (png/jpeg/gif/webp/svg, max ~2 Mo)' });
+    const ext = { png: 'png', 'jpeg': 'jpg', 'jpg': 'jpg', gif: 'gif', 'webp': 'webp', 'svg+xml': 'svg' }[m[1]];
+    const buf = Buffer.from(m[2], 'base64');
+    if (buf.length > 2e6) return json(res, 400, { error: 'Image trop lourde (max 2 Mo)' });
+    const dir = path.join(UPLOADS, 'avatars');
+    fs.mkdirSync(dir, { recursive: true });
+    // supprime l'ancien avatar
+    const u = db._data.users.find(x => x.id === user.id);
+    if (u.avatar) { try { fs.unlinkSync(path.join(dir, u.avatar)); } catch {} }
+    const fname = user.id + '.' + ext;
+    fs.writeFileSync(path.join(dir, fname), buf);
+    u.avatar = fname; db._save();
+    log(user, 'avatar_update', fname);
+    return json(res, 200, { avatar: fname });
+  }
+  // Sert l'avatar d'un membre (public, mais URL non listable)
+  const avm = p.match(/^\/api\/avatar\/([a-f0-9-]+)$/);
+  if (avm && m === 'GET') {
+    const u = db._data.users.find(x => x.id === avm[1]);
+    if (!u || !u.avatar) return json(res, 404, { error: 'Pas d\'avatar' });
+    const fp = path.join(UPLOADS, 'avatars', u.avatar);
+    if (!fp.startsWith(path.join(UPLOADS, 'avatars')) || !fs.existsSync(fp)) return json(res, 404, { error: 'Pas d\'avatar' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=3600' });
+    return fs.createReadStream(fp).pipe(res);
   }
 
   // --- Déconnexion : révoque la session courante côté serveur ---

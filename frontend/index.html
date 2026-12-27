@@ -46,8 +46,12 @@
       <h1 id="app-logo" title="Retour à l'accueil"><img src="logo.svg" alt="" style="height:1.3em;vertical-align:-0.25em"> Appdada, t'en es fada !</h1>
       <div class="topbar-right">
         <div class="profile-menu">
-          <button id="user-badge" class="user-badge" title="Thème clair / sombre">🌗</button>
+          <button id="user-badge" class="user-badge" title="Profil & thème">
+            <img id="topbar-avatar" class="topbar-avatar hidden" alt="">
+            <span id="topbar-avatar-fallback">🌗</span>
+          </button>
           <div id="profile-dropdown" class="dropdown hidden">
+            <button id="btn-my-profile" class="dropdown-action">✏️ Mon profil</button>
             <p class="dropdown-title">🎨 Thème</p>
             <div class="theme-btns">
               <button class="theme-btn" data-theme="dark">🌙<span>Sombre</span></button>
@@ -121,6 +125,35 @@
     </div>
     <div id="sidebar-overlay" class="sidebar-overlay"></div>
     <button id="fab-add" class="fab-add" title="Ajouter un événement">＋</button>
+
+  <!-- ========== MODALE : Mon profil ========== -->
+  <div id="profile-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>✏️ Mon profil</h2>
+        <button class="icon-btn modal-close">✕</button>
+      </div>
+      <form id="profile-form" style="padding:1.2rem;display:flex;flex-direction:column;gap:.9rem">
+        <div style="display:flex;align-items:center;gap:1rem">
+          <img id="profile-avatar-preview" class="profile-avatar-preview hidden" alt="Avatar">
+          <div id="profile-avatar-placeholder" class="profile-avatar-preview placeholder">👤</div>
+          <label style="flex:1">Avatar
+            <input type="file" id="profile-avatar-input" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" style="font-size:.85rem">
+          </label>
+        </div>
+        <label>Nom affiché
+          <input type="text" id="profile-name" required style="padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">
+        </label>
+        <label>Email (non modifiable)
+          <input type="email" id="profile-email" readonly style="opacity:.6;padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">
+        </label>
+        <div class="modal-actions">
+          <span id="profile-msg"></span>
+          <button type="submit" class="btn-primary">💾 Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
 <!-- ========== PAGE : Administration (remplace le calendrier) ========== -->
   <div id="admin-page" class="page hidden">

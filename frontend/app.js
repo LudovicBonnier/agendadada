@@ -70,6 +70,7 @@ function logout() {
 async function showApp() {
   $('#login-page').classList.add('hidden');
   $('#app').classList.remove('hidden');
+  renderTopbarAvatar();
   // Badge utilisateur (menu profil)
   const badge = $('#user-badge');
   badge.title = currentUser.name + ' (' + currentUser.role + ') — clic pour le thème';
@@ -917,6 +918,50 @@ async function checkAppUpdate() {
   } catch {}
 }
 
+function renderTopbarAvatar() {
+  const img = $('#topbar-avatar'), fb = $('#topbar-avatar-fallback');
+  if (currentUser && currentUser.avatar) {
+    img.src = `/api/avatar/${currentUser.id}?t=${Date.now()}`;
+    img.classList.remove('hidden'); fb.classList.add('hidden');
+  } else {
+    img.classList.add('hidden'); fb.classList.remove('hidden');
+  }
+}
+
+async function openProfile() {
+  $('#profile-dropdown').classList.add('hidden');
+  $('#profile-name').value = currentUser.name;
+  $('#profile-email').value = currentUser.email;
+  const prev = $('#profile-avatar-preview'), ph = $('#profile-avatar-placeholder');
+  if (currentUser.avatar) { prev.src = `/api/avatar/${currentUser.id}`; prev.classList.remove('hidden'); ph.classList.add('hidden'); }
+  else { prev.classList.add('hidden'); ph.classList.remove('hidden'); }
+  $('#profile-msg').textContent = '';
+  $('#profile-modal').classList.remove('hidden');
+}
+
+async function saveProfile(e) {
+  e.preventDefault();
+  const msg = $('#profile-msg');
+  msg.textContent = '⏳…'; msg.style.color = 'var(--text-dim)';
+  try {
+    // avatar d'abord si un fichier est choisi
+    const f = $('#profile-avatar-input').files[0];
+    if (f) {
+      const data = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+      await api('/api/profile/avatar', { method: 'POST', body: JSON.stringify({ data }) });
+    }
+    const r = await api('/api/profile', { method: 'PUT', body: JSON.stringify({ name: $('#profile-name').value }) });
+    currentUser = { ...currentUser, ...r };
+    localStorage.setItem('app_user', JSON.stringify(currentUser));
+    renderTopbarAvatar();
+    msg.textContent = '✅ Enregistré'; msg.style.color = '#22c55e';
+    await loadMembers(); renderSidebar();
+    setTimeout(() => $('#profile-modal').classList.add('hidden'), 600);
+  } catch (err) {
+    msg.textContent = '❌ ' + err.message; msg.style.color = '#e74c3c';
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   // menu profil
@@ -1062,6 +1107,15 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#btn-delete-event').addEventListener('click', deleteEvent);
   $$('.modal-close').forEach(b => b.addEventListener('click', () => b.closest('.modal').classList.add('hidden')));
   $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); }));
+
+  $('#btn-my-profile').addEventListener('click', openProfile);
+  $('#profile-form').addEventListener('submit', saveProfile);
+  $('#profile-avatar-input').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { const p = $('#profile-avatar-preview'); p.src = r.result; p.classList.remove('hidden'); $('#profile-avatar-placeholder').classList.add('hidden'); };
+    r.readAsDataURL(f);
+  });
 
   $('#btn-admin').addEventListener('click', openAdmin);
   $('#btn-close-admin').addEventListener('click', closeAdmin);
