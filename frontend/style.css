@@ -308,13 +308,13 @@ body {
 }
 .year-month {
   background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
-  padding: .5rem; cursor: pointer; display: flex; flex-direction: column; min-height: 0;
+  padding: .5rem; cursor: pointer; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
 }
 .year-month:hover { border-color: var(--primary); }
 .year-month.current { border-color: var(--primary); }
-.year-month-title { font-size: .85rem; font-weight: 700; text-align: center; margin-bottom: .3rem; color: var(--text); }
-.year-mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; flex: 1; align-content: start; }
-.year-day { font-size: .62rem; text-align: center; color: var(--text-dim); border-radius: 3px; padding: 1px 0; }
+.year-month-title { font-size: .85rem; font-weight: 700; text-align: center; margin-bottom: .3rem; color: var(--text); flex-shrink: 0; }
+.year-mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 1fr; gap: 1px; flex: 1; min-height: 0; }
+.year-day { font-size: .62rem; text-align: center; color: var(--text-dim); border-radius: 3px; display: flex; align-items: center; justify-content: center; min-height: 0; }
 .year-day.has-ev { background: var(--accent); color: var(--text); font-weight: 700; }
 .year-day.today { background: var(--primary); color: #fff; font-weight: 700; }
 
@@ -578,8 +578,8 @@ tr.file-obsolete a { color: var(--text-dim); }
   .view-btn { padding: .5rem .8rem; font-size: .85rem; }
   .cal-list li { padding: .6rem .4rem; font-size: 1.05rem; }
   .week-cell { min-height: 140px; }
-  .calendar-grid.year-view { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(6, 1fr); }
-  .year-day { font-size: .68rem; }
+  .calendar-grid.year-view { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(6, minmax(120px, 1fr)); }
+  .year-day { font-size: .7rem; }
   .day-event-time { min-width: 90px; }
   .form-row { flex-direction: column; gap: .9rem; }
   .demo-accounts { display: none; }
