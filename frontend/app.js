@@ -57,6 +57,7 @@ async function login(email, password) {
 }
 
 function logout() {
+  api('/api/logout', { method: 'POST' }).catch(() => {});
   token = null; currentUser = null;
   localStorage.removeItem('app_token');
   localStorage.removeItem('app_user');
@@ -484,6 +485,7 @@ async function openAdmin() {
           <input type="password" placeholder="Confirmer" data-field="password2" data-id="${u.id}" class="admin-input admin-pwd2">
           <span class="pwd-msg" data-id="${u.id}"></span></td>
       <td><button class="mini-btn admin-save-pwd" data-id="${u.id}" title="Enregistrer le mot de passe">💾</button>
+          <button class="mini-btn admin-magic" data-id="${u.id}" title="Générer un lien magique de connexion">🔗</button>
           <button class="mini-btn admin-del" data-id="${u.id}" ${u.id===currentUser.id?'disabled':''} title="Supprimer">🗑</button></td>
     `;
     tbody.appendChild(tr);
@@ -539,6 +541,12 @@ async function openAdmin() {
   $$('.admin-role').forEach(sel => sel.addEventListener('change', async () => {
     await api(`/api/admin/users/${sel.dataset.id}`, { method: 'PUT', body: JSON.stringify({ role: sel.value }) });
   }));
+  $$('.admin-magic').forEach(btn => btn.addEventListener('click', async () => {
+    const { magic_url } = await api(`/api/admin/users/${btn.dataset.id}/magic`, { method: 'POST' });
+    const abs = location.origin + magic_url;
+    try { await navigator.clipboard.writeText(abs); } catch {}
+    alert('🔗 Lien magique copié dans le presse-papiers (valable 30 jours, usage unique) :\n' + abs);
+  }));
   $$('.admin-del').forEach(btn => btn.addEventListener('click', async () => {
     if (!confirm('Supprimer ce membre ?')) return;
     await api(`/api/admin/users/${btn.dataset.id}`, { method: 'DELETE' });
@@ -549,6 +557,35 @@ async function openAdmin() {
   $('#admin-modal').classList.remove('hidden');
   renderAdminFiles();
   renderAdminCategories();
+  renderAdminDevices();
+}
+
+// --- Appareils connus / sessions actives (admin) ---
+async function renderAdminDevices() {
+  const tbody = $('#admin-devices-body');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="6">Chargement…</td></tr>';
+  let devices = [];
+  try { devices = await api('/api/admin/devices'); } catch { tbody.innerHTML = '<tr><td colspan="6">Erreur de chargement</td></tr>'; return; }
+  tbody.innerHTML = '';
+  if (!devices.length) { tbody.innerHTML = '<tr><td colspan="6" style="color:var(--text-dim)">Aucune session active</td></tr>'; return; }
+  const fmt = iso => iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  devices.forEach(d => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${d.user ? d.user.name + '<br><small style="color:var(--text-dim)">' + d.user.email + '</small>' : '—'}</td>
+      <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis" title="${(d.device||'').replace(/"/g,'&quot;')}">${d.device || '—'}</td>
+      <td>${fmt(d.created_at)}</td>
+      <td>${fmt(d.last_seen)}</td>
+      <td>${fmt(d.expires_at)}</td>
+      <td><button class="mini-btn dev-revoke" data-token="${d.full_token}" title="Révoquer cette session (déconnexion forcée)">🚫</button></td>`;
+    tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll('.dev-revoke').forEach(btn => btn.addEventListener('click', async () => {
+    if (!confirm('Révoquer cette session ? L\'appareil devra se réidentifier.')) return;
+    await api(`/api/admin/devices/${encodeURIComponent(btn.dataset.token)}`, { method: 'DELETE' });
+    renderAdminDevices();
+  }));
 }
 
 // --- Catégories d'événements (admin) ---
@@ -742,6 +779,19 @@ document.addEventListener('DOMContentLoaded', () => {
     $('#login-error').textContent = '';
     try { await login($('#login-email').value, $('#login-password').value); }
     catch (err) { $('#login-error').textContent = err.message; }
+  });
+
+  $('#btn-magic-link').addEventListener('click', async () => {
+    const msg = $('#magic-msg');
+    msg.textContent = '';
+    const email = $('#login-email').value || prompt('Email du compte pour lequel générer un lien magique ?');
+    if (!email) return;
+    try {
+      const { magic_url } = await api('/api/magic-login', { method: 'POST', body: JSON.stringify({ email }) });
+      const abs = location.origin + magic_url;
+      msg.textContent = '🔗 Lien magique (30 jours, usage unique) : ' + abs;
+      try { await navigator.clipboard.writeText(abs); msg.textContent += ' (copié !)'; } catch {}
+    } catch (err) { msg.textContent = err.message; }
   });
 
   $('#logout-btn').addEventListener('click', logout);

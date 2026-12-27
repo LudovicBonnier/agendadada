@@ -8,11 +8,22 @@ const DATA_FILE = path.join(__dirname, 'data.json');
 const TMP_FILE = DATA_FILE + '.tmp';
 
 function load() {
+  const empty = { users: [], events: [], event_members: [], categories: [], sessions: {}, magic_tokens: {}, settings: { school_zone: 'A' } };
   if (fs.existsSync(DATA_FILE)) {
-    try { const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); if (!d.categories) d.categories = []; return d; }
-    catch { return { users: [], events: [], event_members: [], categories: [], settings: { school_zone: 'A' } }; }
+    try {
+      const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+      if (!d.categories) d.categories = [];
+      if (!d.sessions) d.sessions = {};
+      if (!d.magic_tokens) d.magic_tokens = {};
+      // Purge des sessions expirées au chargement
+      const now = Date.now();
+      for (const t of Object.keys(d.sessions)) if (!d.sessions[t].expires_at || d.sessions[t].expires_at < now) delete d.sessions[t];
+      for (const t of Object.keys(d.magic_tokens)) if (!d.magic_tokens[t].expires_at || d.magic_tokens[t].expires_at < now) delete d.magic_tokens[t];
+      return d;
+    }
+    catch { return empty; }
   }
-  return { users: [], events: [], event_members: [], categories: [], settings: { school_zone: 'A' } };
+  return empty;
 }
 
 // Écriture atomique : .tmp puis rename (pas de corruption si crash)
@@ -59,6 +70,40 @@ module.exports = {
   addCategory(cat) { db.categories.push(cat); save(db); },
   updateCategory(id, fields) { const c = db.categories.find(x => x.id === id); if (c) { Object.assign(c, fields); save(db); } },
   deleteCategory(id) { db.categories = db.categories.filter(c => c.id !== id); db.events.forEach(e => { if (e.category_id === id) delete e.category_id; }); save(db); },
+  // Sessions persistantes (durée de vie 90 jours) + liens magiques
+  SESSION_TTL_MS: 90 * 24 * 3600 * 1000,
+  MAGIC_TTL_MS: 30 * 24 * 3600 * 1000,
+  createSession(userId, device) {
+    const token = crypto.randomUUID() + crypto.randomUUID();
+    const now = Date.now();
+    db.sessions[token] = { user_id: userId, device: (device || 'Appareil inconnu').slice(0, 180), created_at: new Date(now).toISOString(), last_seen: new Date(now).toISOString(), expires_at: now + this.SESSION_TTL_MS };
+    save(db);
+    return token;
+  },
+  getSession(token) {
+    const s = db.sessions[token];
+    if (!s) return null;
+    if (!s.expires_at || s.expires_at < Date.now()) { delete db.sessions[token]; save(db); return null; }
+    return s;
+  },
+  touchSession(token) {
+    const s = db.sessions[token];
+    if (s) { s.last_seen = new Date().toISOString(); save(db); }
+  },
+  deleteSession(token) { if (db.sessions[token]) { delete db.sessions[token]; save(db); } },
+  listSessions() { return db.sessions; },
+  createMagicToken(userId) {
+    const token = crypto.randomUUID() + crypto.randomUUID();
+    db.magic_tokens[token] = { user_id: userId, created_at: new Date().toISOString(), expires_at: Date.now() + this.MAGIC_TTL_MS, used: false };
+    save(db);
+    return token;
+  },
+  getMagicToken(token) {
+    const t = db.magic_tokens[token];
+    if (!t || t.used || !t.expires_at || t.expires_at < Date.now()) return null;
+    return t;
+  },
+  consumeMagicToken(token) { if (db.magic_tokens[token]) { db.magic_tokens[token].used = true; save(db); } },
   prepare(sql) {
     return {
       get: (...params) => {

@@ -22,6 +22,8 @@
         <button type="submit" class="btn-primary">Se connecter</button>
       </form>
       <p id="login-error" class="error"></p>
+      <button type="button" id="btn-magic-link" class="btn-secondary btn-block" style="margin-top:.6rem">🔗 Connexion par lien magique</button>
+      <p id="magic-msg" class="error" style="color:var(--text-dim);word-break:break-all"></p>
       <div class="demo-accounts">
         <p>Premier lancement : connecte-toi avec l'email admin défini au déploiement, puis change tous les mots de passe dans l'admin (⚙️).</p>
       </div>
@@ -237,6 +239,11 @@
           <input type="color" id="new-cat-color" value="#f59e0b">
           <button type="submit" class="btn-primary">Ajouter la catégorie</button>
         </form>
+        <h3>🔌 Appareils connus <small style="font-weight:400;color:var(--text-dim)">(sessions actives — restent connectées 3 mois sans réidentification)</small></h3>
+        <table class="admin-table">
+          <thead><tr><th>Membre</th><th>Appareil</th><th>1ʳᵉ connexion</th><th>Dernière activité</th><th>Expiration</th><th>Action</th></tr></thead>
+          <tbody id="admin-devices-body"></tbody>
+        </table>
         <h3>📎 Documents déposés <label style="font-size:.75rem;font-weight:400;color:var(--text-dim)"><input type="checkbox" id="files-only-obsolete"> n'afficher que les obsolètes (événement passé)</label></h3>
         <table class="admin-table">
           <thead><tr><th>Fichier</th><th>Événement</th><th>Date</th><th>Taille</th><th>Déposé par</th><th>Action</th></tr></thead>

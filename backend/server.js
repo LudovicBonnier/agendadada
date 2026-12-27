@@ -16,8 +16,8 @@ const MIME = {
   '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json'
 };
 
-// --- Sessions en mémoire ---
-const sessions = {};
+// --- Sessions persistantes (90 jours) stockées dans data.json via db ---
+// (plus de sessions purement en mémoire : elles survivent au redémarrage)
 
 function json(res, code, data) {
   const body = JSON.stringify(data);
@@ -71,8 +71,11 @@ fs.mkdirSync(UPLOADS, { recursive: true });
 function auth(req) {
   const h = req.headers['authorization'] || '';
   const token = h.replace('Bearer ', '');
-  if (!token || !sessions[token]) return null;
-  const user = db.prepare('SELECT id, name, email, role, color FROM users WHERE id = ?').get(sessions[token]);
+  const sess = token ? db.getSession(token) : null;
+  if (!sess) return null;
+  // Met à jour last_seen au plus une fois par minute par session
+  if (!sess._touched || Date.now() - sess._touched > 60000) { sess._touched = Date.now(); db.touchSession(token); }
+  const user = db.prepare('SELECT id, name, email, role, color FROM users WHERE id = ?').get(sess.user_id);
   return user || null;
 }
 
@@ -116,9 +119,38 @@ const server = http.createServer(async (req, res) => {
       db.prepare('UPDATE users SET name=?, email=?, role=?, color=?, password=? WHERE id=?')
         .run(user.name, user.email, user.role, user.color, hashPwd(password), user.id);
     }
-    const token = crypto.randomUUID();
-    sessions[token] = user.id;
+    const token = db.createSession(user.id, req.headers['user-agent']);
     return json(res, 200, { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color } });
+  }
+
+  // --- Lien magique : demande de lien (rate-limité comme le login) ---
+  if (p === '/api/magic-login' && m === 'POST') {
+    rateLimitLogin(req, res, () => {});
+    if (res.headersSent) return;
+    const { email } = await readBody(req);
+    const user = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+    if (!user) return json(res, 404, { error: 'Aucun compte avec cet email' });
+    const mtoken = db.createMagicToken(user.id);
+    // Pas de serveur mail sur le Pi : le lien est renvoyé au demandeur (à partager à la personne concernée)
+    return json(res, 200, { magic_url: `/magic?token=${mtoken}` });
+  }
+
+  // --- Lien magique : consommation -> crée une session 90 jours ---
+  if (p === '/magic' && m === 'GET') {
+    const mtoken = url.searchParams.get('token') || '';
+    const mt = db.getMagicToken(mtoken);
+    if (!mt) { res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end('<h1>❌ Lien invalide ou expiré</h1>'); }
+    db.consumeMagicToken(mtoken);
+    const token = db.createSession(mt.user_id, 'Lien magique · ' + (req.headers['user-agent'] || ''));
+    const user = db.prepare('SELECT id, name, email, role, color FROM users WHERE id = ?').get(mt.user_id);
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Appdada</title></head><body style="font-family:sans-serif;background:#1a1a2e;color:#eee;text-align:center;padding-top:3rem">
+      <h1>✅ Connexion réussie</h1><p>Redirection…</p>
+      <script>
+        localStorage.setItem('app_token', ${JSON.stringify(token)});
+        localStorage.setItem('app_user', ${JSON.stringify(JSON.stringify(user || {}))});
+        location.href = '/';
+      </script></body></html>`);
   }
 
   if (p === '/api/register' && m === 'POST') {
@@ -147,6 +179,40 @@ const server = http.createServer(async (req, res) => {
 
   if (p === '/api/members' && m === 'GET') {
     return json(res, 200, db.prepare('SELECT id, name, email, role, color FROM users ORDER BY role, name').all());
+  }
+
+  // --- Déconnexion : révoque la session courante côté serveur ---
+  if (p === '/api/logout' && m === 'POST') {
+    const h = req.headers['authorization'] || '';
+    db.deleteSession(h.replace('Bearer ', ''));
+    return json(res, 200, { success: true });
+  }
+
+  // --- Appareils connus / sessions actives (admin) ---
+  if (p === '/api/admin/devices' && m === 'GET') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    const list = Object.entries(db.listSessions()).map(([token, s]) => {
+      const u = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(s.user_id);
+      return { token: token.slice(0, 8) + '…', full_token: token, user: u ? { name: u.name, email: u.email, role: u.role } : null,
+               device: s.device, created_at: s.created_at, last_seen: s.last_seen, expires_at: new Date(s.expires_at).toISOString() };
+    }).sort((a, b) => (b.last_seen || '').localeCompare(a.last_seen || ''));
+    return json(res, 200, list);
+  }
+  const dm = p.match(/^\/api\/admin\/devices\/(.+)$/);
+  if (dm && m === 'DELETE') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    db.deleteSession(decodeURIComponent(dm[1]));
+    return json(res, 200, { success: true });
+  }
+
+  // --- Lien magique pour un membre (admin) ---
+  const um = p.match(/^\/api\/admin\/users\/([a-f0-9-]+)\/magic$/);
+  if (um && m === 'POST') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    const u = db.prepare('SELECT id FROM users WHERE id = ?').get(um[1]);
+    if (!u) return json(res, 404, { error: 'Membre introuvable' });
+    const mtoken = db.createMagicToken(um[1]);
+    return json(res, 200, { magic_url: `/magic?token=${mtoken}` });
   }
 
   if (p === '/api/events' && m === 'GET') {
