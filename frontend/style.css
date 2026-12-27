@@ -178,7 +178,8 @@ body {
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
-.topbar h1 { font-size: 1.55rem; flex: 1; }
+.topbar h1 { font-size: 1.55rem; flex: 1; cursor: pointer; user-select: none; border-radius: 8px; padding: .1rem .4rem; margin-left: -.4rem; }
+.topbar h1:hover { background: var(--bg-hover); }
 .topbar-right { display: flex; align-items: center; gap: .5rem; }
 .user-badge {
   font-size: .95rem;

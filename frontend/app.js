@@ -945,6 +945,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('#btn-admin').addEventListener('click', openAdmin);
   $('#btn-close-admin').addEventListener('click', closeAdmin);
+  // Logo + titre -> retour à l'accueil (calendrier)
+  $('#app-logo').addEventListener('click', () => {
+    closeAdmin();
+    $('#sidebar').classList.remove('open');
+    $('#sidebar-overlay').classList.remove('show');
+    currentDate = new Date();
+    selectedDay = new Date();
+    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
+  });
   $('#files-only-obsolete').addEventListener('change', renderAdminFiles);
   $('#chk-holidays').addEventListener('change', e => { showHolidays = e.target.checked; renderCalendar(); });
   $('#btn-save-zone').addEventListener('click', async () => {
