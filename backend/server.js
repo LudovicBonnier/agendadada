@@ -4,6 +4,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const net = require('net');
+const tls = require('tls');
 const db = require('./db');
 
 const PORT = process.env.PORT || 3000;
@@ -68,6 +70,102 @@ function readBody(req, limit = 15e6) {
 const UPLOADS = path.join(__dirname, 'uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });
 
+// --- Envoi de mail SMTP minimal (zéro dépendance) ---
+// cfg: { host, port, secure ('tls' = 465 implicite / 'starttls' = 587), user, pass, from }
+function smtpSend(cfg, to, subject, text) {
+  return new Promise((resolve, reject) => {
+    if (!cfg || !cfg.host) return reject(new Error('SMTP non configuré (voir Réglages admin)'));
+    const port = parseInt(cfg.port || '465', 10);
+    const useImplicitTLS = cfg.secure !== 'starttls';
+    let sock = null, buf = '', mode = 'greet';
+    const fail = (e) => { try { sock && sock.destroy(); } catch {}; reject(e); };
+    const send = (l) => sock.write(l + '\r\n');
+    const from = cfg.from || cfg.user || 'appdada@localhost';
+
+    function handle(line) {
+      const code = line.slice(0, 3);
+      const ok = (re) => { if (!re.test(code)) throw new Error('SMTP ' + code + ' inattendu (état ' + mode + ')'); };
+      try {
+        switch (mode) {
+          case 'greet':   ok(/^220/); mode = 'ehlo1'; send('EHLO appdada.local'); break;
+          case 'ehlo1':
+            ok(/^250/);
+            if (!useImplicitTLS) { mode = 'starttls'; send('STARTTLS'); }
+            else if (cfg.user) { mode = 'auth_user'; send('AUTH LOGIN'); }
+            else { mode = 'mail'; send('MAIL FROM:<' + from + '>'); }
+            break;
+          case 'starttls':
+            ok(/^220/);
+            {
+              const plain = sock;
+              sock = tls.connect({ socket: plain, servername: cfg.host }, () => {
+                buf = ''; mode = 'ehlo2'; send('EHLO appdada.local');
+              });
+              sock.on('data', onData);
+              sock.on('error', fail);
+            }
+            break;
+          case 'ehlo2':
+            ok(/^250/);
+            if (cfg.user) { mode = 'auth_user'; send('AUTH LOGIN'); }
+            else { mode = 'mail'; send('MAIL FROM:<' + from + '>'); }
+            break;
+          case 'auth_user': ok(/^334/); mode = 'auth_pass'; send(Buffer.from(cfg.user, 'utf8').toString('base64')); break;
+          case 'auth_pass': ok(/^334/); mode = 'auth_ok'; send(Buffer.from(cfg.pass || '', 'utf8').toString('base64')); break;
+          case 'auth_ok':   ok(/^235/); mode = 'mail'; send('MAIL FROM:<' + from + '>'); break;
+          case 'mail':  ok(/^250/); mode = 'rcpt'; send('RCPT TO:<' + to + '>'); break;
+          case 'rcpt':  ok(/^250/); mode = 'data'; send('DATA'); break;
+          case 'data':
+            ok(/^354/); mode = 'body';
+            send('From: ' + from + '\r\nTo: ' + to + '\r\nSubject: ' + subject +
+                 '\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n' + text + '\r\n.');
+            break;
+          case 'body': ok(/^250/); send('QUIT'); resolve(true); break;
+          default: throw new Error('état SMTP inconnu ' + mode);
+        }
+      } catch (e) { fail(e); }
+    }
+
+    function onData(chunk) {
+      buf += chunk.toString('utf8');
+      let idx;
+      while ((idx = buf.indexOf('\r\n')) >= 0) {
+        const line = buf.slice(0, idx); buf = buf.slice(idx + 2);
+        if (line[3] === '-') continue; // réponse multi-lignes
+        handle(line);
+        if (buf === '') return;
+      }
+    }
+
+    try {
+      sock = useImplicitTLS
+        ? tls.connect({ host: cfg.host, port, servername: cfg.host })
+        : net.connect({ host: cfg.host, port });
+      sock.on('data', onData);
+      sock.on('error', fail);
+      setTimeout(() => fail(new Error('Timeout SMTP')), 15000);
+    } catch (e) { reject(e); }
+  });
+}
+
+function smtpConfig() {
+  const s = db.getSettings();
+  return {
+    host: s.smtp_host, port: s.smtp_port || '465', secure: s.smtp_secure || 'tls',
+    user: s.smtp_user, pass: s.smtp_pass, from: s.smtp_from || s.smtp_user
+  };
+}
+function publicBaseUrl() {
+  const s = db.getSettings();
+  return (s.public_url || 'https://appdada.bonnier.fr:7443').replace(/\/$/, '');
+}
+async function sendMagicLinkMail(user, mtoken) {
+  const url = publicBaseUrl() + '/magic?token=' + mtoken;
+  await smtpSend(smtpConfig(), user.email,
+    'Appdada — lien de connexion',
+    `Bonjour ${user.name},\n\nVoici ton lien magique de connexion à Appdada (valable 5 minutes, usage unique) :\n\n${url}\n\nSi tu n'es pas à l'origine de cette demande, ignore ce mail.\n\n— Appdada`);
+}
+
 function auth(req) {
   const h = req.headers['authorization'] || '';
   const token = h.replace('Bearer ', '');
@@ -123,16 +221,20 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color } });
   }
 
-  // --- Lien magique : demande de lien (rate-limité comme le login) ---
+  // --- Lien magique : envoyé PAR MAIL à l'adresse du compte (jamais affiché), valable 5 min ---
   if (p === '/api/magic-login' && m === 'POST') {
     rateLimitLogin(req, res, () => {});
     if (res.headersSent) return;
     const { email } = await readBody(req);
-    const user = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-    if (!user) return json(res, 404, { error: 'Aucun compte avec cet email' });
-    const mtoken = db.createMagicToken(user.id);
-    // Pas de serveur mail sur le Pi : le lien est renvoyé au demandeur (à partager à la personne concernée)
-    return json(res, 200, { magic_url: `/magic?token=${mtoken}` });
+    const user = db.prepare('SELECT id, name, email FROM users WHERE email = ?').get(email);
+    // Réponse générique pour ne pas révéler quels emails ont un compte
+    if (user) {
+      try {
+        const mtoken = db.createMagicToken(user.id);
+        await sendMagicLinkMail(user, mtoken);
+      } catch (e) { console.error('magic-login mail:', e.message); }
+    }
+    return json(res, 200, { sent: true, message: 'Si un compte existe pour cet email, un lien de connexion (valable 5 min) vient d\'être envoyé par mail.' });
   }
 
   // --- Lien magique : consommation -> crée une session 90 jours ---
@@ -174,6 +276,9 @@ const server = http.createServer(async (req, res) => {
     if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
     const b = await readBody(req);
     if (b.school_zone) db.setSetting('school_zone', b.school_zone);
+    for (const k of ['smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_pass', 'smtp_from', 'public_url']) {
+      if (b[k] !== undefined) db.setSetting(k, b[k]);
+    }
     return json(res, 200, db.getSettings());
   }
 
@@ -205,14 +310,30 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { success: true });
   }
 
-  // --- Lien magique pour un membre (admin) ---
+  // --- Lien magique pour un membre (admin) : envoyé par mail à son adresse de profil ---
   const um = p.match(/^\/api\/admin\/users\/([a-f0-9-]+)\/magic$/);
   if (um && m === 'POST') {
     if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
-    const u = db.prepare('SELECT id FROM users WHERE id = ?').get(um[1]);
+    const u = db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(um[1]);
     if (!u) return json(res, 404, { error: 'Membre introuvable' });
-    const mtoken = db.createMagicToken(um[1]);
-    return json(res, 200, { magic_url: `/magic?token=${mtoken}` });
+    const mtoken = db.createMagicToken(u.id);
+    try {
+      await sendMagicLinkMail(u, mtoken);
+      return json(res, 200, { sent: true, email: u.email });
+    } catch (e) {
+      return json(res, 500, { error: 'Envoi du mail échoué : ' + e.message });
+    }
+  }
+
+  // --- Test d'envoi de mail (admin) ---
+  if (p === '/api/admin/mail-test' && m === 'POST') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    try {
+      await smtpSend(smtpConfig(), user.email, 'Appdada — test d\'envoi', 'Si tu lis ce mail, la configuration SMTP fonctionne ✅');
+      return json(res, 200, { sent: true, email: user.email });
+    } catch (e) {
+      return json(res, 500, { error: 'Échec : ' + e.message });
+    }
   }
 
   if (p === '/api/events' && m === 'GET') {

@@ -74,10 +74,18 @@ async function showApp() {
   badge.style.border = `1px solid ${currentUser.color}`;
   // Admin voit la section admin
   if (currentUser.role === 'admin') $('#admin-section').classList.remove('hidden');
-  // Charge les réglages (zone scolaire)
+  // Charge les réglages (zone scolaire + SMTP)
   try {
     const s = await api('/api/settings');
     if (s.school_zone) { schoolZone = s.school_zone; const sel = $('#school-zone'); if (sel) sel.value = s.school_zone; const lbl = $('#holiday-zone-label'); if (lbl) lbl.textContent = 'Fériés & vacances Zone ' + s.school_zone; }
+    const set = (id, v) => { const el = $(id); if (el && v) el.value = v; };
+    set('#set-public-url', s.public_url);
+    set('#set-smtp-host', s.smtp_host);
+    set('#set-smtp-port', s.smtp_port);
+    set('#set-smtp-secure', s.smtp_secure);
+    set('#set-smtp-user', s.smtp_user);
+    set('#set-smtp-from', s.smtp_from);
+    // ne pas pré-remplir le mot de passe SMTP (laisse vide = inchangé)
   } catch {}
   await loadMembers();
   renderSidebar();
@@ -548,10 +556,10 @@ async function openAdmin() {
     await api(`/api/admin/users/${sel.dataset.id}`, { method: 'PUT', body: JSON.stringify({ role: sel.value }) });
   }));
   $$('.admin-magic').forEach(btn => btn.addEventListener('click', async () => {
-    const { magic_url } = await api(`/api/admin/users/${btn.dataset.id}/magic`, { method: 'POST' });
-    const abs = location.origin + magic_url;
-    try { await navigator.clipboard.writeText(abs); } catch {}
-    alert('🔗 Lien magique copié dans le presse-papiers (valable 30 jours, usage unique) :\n' + abs);
+    try {
+      const r = await api(`/api/admin/users/${btn.dataset.id}/magic`, { method: 'POST' });
+      alert('📧 Lien magique envoyé par mail à ' + r.email + ' (valable 5 minutes, usage unique).');
+    } catch (err) { alert('❌ ' + err.message); }
   }));
   $$('.admin-del').forEach(btn => btn.addEventListener('click', async () => {
     if (!confirm('Supprimer ce membre ?')) return;
@@ -791,14 +799,39 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#btn-magic-link').addEventListener('click', async () => {
     const msg = $('#magic-msg');
     msg.textContent = '';
-    const email = $('#login-email').value || prompt('Email du compte pour lequel générer un lien magique ?');
+    const email = $('#login-email').value || prompt('Email du compte pour lequel envoyer un lien magique ?');
     if (!email) return;
     try {
-      const { magic_url } = await api('/api/magic-login', { method: 'POST', body: JSON.stringify({ email }) });
-      const abs = location.origin + magic_url;
-      msg.textContent = '🔗 Lien magique (30 jours, usage unique) : ' + abs;
-      try { await navigator.clipboard.writeText(abs); msg.textContent += ' (copié !)'; } catch {}
+      const r = await api('/api/magic-login', { method: 'POST', body: JSON.stringify({ email }) });
+      msg.textContent = '📧 ' + (r.message || 'Lien envoyé par mail (valable 5 min).');
     } catch (err) { msg.textContent = err.message; }
+  });
+
+  // Réglages SMTP (admin)
+  $('#btn-save-smtp').addEventListener('click', async () => {
+    const msg = $('#smtp-msg');
+    const body = {
+      public_url: $('#set-public-url').value,
+      smtp_host: $('#set-smtp-host').value,
+      smtp_port: $('#set-smtp-port').value,
+      smtp_secure: $('#set-smtp-secure').value,
+      smtp_user: $('#set-smtp-user').value,
+      smtp_from: $('#set-smtp-from').value
+    };
+    if ($('#set-smtp-pass').value) body.smtp_pass = $('#set-smtp-pass').value;
+    try {
+      await api('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
+      msg.textContent = '✅ Enregistré'; msg.style.color = '#22c55e';
+    } catch (e) { msg.textContent = '❌ ' + e.message; msg.style.color = '#e74c3c'; }
+    setTimeout(() => msg.textContent = '', 3000);
+  });
+  $('#btn-mail-test').addEventListener('click', async () => {
+    const msg = $('#smtp-msg');
+    msg.textContent = 'Envoi…'; msg.style.color = 'var(--text-dim)';
+    try {
+      const r = await api('/api/admin/mail-test', { method: 'POST' });
+      msg.textContent = '✅ Mail de test envoyé à ' + r.email; msg.style.color = '#22c55e';
+    } catch (e) { msg.textContent = '❌ ' + e.message; msg.style.color = '#e74c3c'; }
   });
 
   $('#logout-btn').addEventListener('click', logout);

@@ -210,6 +210,36 @@
           <button id="btn-save-zone" class="btn-primary">💾 Enregistrer la zone</button>
           <span id="zone-msg"></span>
         </div>
+        <h3>📧 Envoi de mails (liens magiques)</h3>
+        <div class="add-user-form">
+          <label style="font-size:.85rem;color:var(--text-dim)">URL publique de l'app
+            <input type="text" id="set-public-url" placeholder="https://appdada.bonnier.fr:7443" style="min-width:260px">
+          </label>
+          <label style="font-size:.85rem;color:var(--text-dim)">Serveur SMTP
+            <input type="text" id="set-smtp-host" placeholder="ssl0.ovh.net" style="min-width:180px">
+          </label>
+          <label style="font-size:.85rem;color:var(--text-dim)">Port
+            <input type="number" id="set-smtp-port" placeholder="465" style="width:90px">
+          </label>
+          <label style="font-size:.85rem;color:var(--text-dim)">Sécurité
+            <select id="set-smtp-secure">
+              <option value="tls">TLS implicite (465)</option>
+              <option value="starttls">STARTTLS (587)</option>
+            </select>
+          </label>
+          <label style="font-size:.85rem;color:var(--text-dim)">Identifiant SMTP
+            <input type="text" id="set-smtp-user" placeholder="compte@domaine.fr" style="min-width:200px">
+          </label>
+          <label style="font-size:.85rem;color:var(--text-dim)">Mot de passe SMTP
+            <input type="password" id="set-smtp-pass" placeholder="••••••" style="min-width:180px" autocomplete="new-password">
+          </label>
+          <label style="font-size:.85rem;color:var(--text-dim)">Adresse expéditrice
+            <input type="text" id="set-smtp-from" placeholder="appdada@domaine.fr" style="min-width:200px">
+          </label>
+          <button id="btn-save-smtp" class="btn-primary">💾 Enregistrer</button>
+          <button id="btn-mail-test" class="btn-secondary">📧 Tester l'envoi</button>
+          <span id="smtp-msg"></span>
+        </div>
         <h3>Membres</h3>
         <div class="table-scroll"><table class="admin-table">
           <thead><tr><th>Couleur</th><th>Nom</th><th>Email</th><th>Rôle</th><th>Mot de passe</th><th>Actions</th></tr></thead>

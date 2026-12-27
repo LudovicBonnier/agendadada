@@ -72,7 +72,7 @@ module.exports = {
   deleteCategory(id) { db.categories = db.categories.filter(c => c.id !== id); db.events.forEach(e => { if (e.category_id === id) delete e.category_id; }); save(db); },
   // Sessions persistantes (durée de vie 90 jours) + liens magiques
   SESSION_TTL_MS: 90 * 24 * 3600 * 1000,
-  MAGIC_TTL_MS: 30 * 24 * 3600 * 1000,
+  MAGIC_TTL_MS: 5 * 60 * 1000,
   createSession(userId, device) {
     const token = crypto.randomUUID() + crypto.randomUUID();
     const now = Date.now();
