@@ -19,7 +19,8 @@ function xml(res, code, body) {
     'Allow': 'OPTIONS, PROPFIND, REPORT, GET, PUT, DELETE',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, Depth',
-    'Access-Control-Allow-Methods': 'OPTIONS, PROPFIND, REPORT, GET, PUT, DELETE'
+    'Access-Control-Allow-Methods': 'OPTIONS, PROPFIND, REPORT, GET, PUT, DELETE',
+    'Connection': 'close'
   });
   res.end(body || '');
 }
@@ -132,7 +133,7 @@ async function handleCaldav(req, res, url) {
 
   if (m === 'OPTIONS') return xml(res, 200, '');
   if (!user) {
-    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="AppDada CalDAV"', 'Content-Type': 'text/plain', 'DAV': '1, 2, 3, calendar-access' });
+    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="AppDada CalDAV"', 'Content-Type': 'text/plain', 'DAV': '1, 2, 3, calendar-access', 'Connection': 'close' });
     return res.end('Authentification CalDAV requise (email + token CalDAV)');
   }
 
@@ -215,27 +216,27 @@ ${data}
     const ev = db._data.events.find(e => e.id === evId && e.category_id === cat.id);
 
     if (m === 'GET') {
-      if (!ev) { res.writeHead(404, { 'DAV': '1, 2, 3, calendar-access' }); return res.end('Not found'); }
+      if (!ev) { res.writeHead(404, { 'DAV': '1, 2, 3, calendar-access', 'Connection': 'close' }); return res.end('Not found'); }
       res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8', 'ETag': `"${ev.updated_at || ev.created_at}"` });
       return res.end(eventToICS(ev, user));
     }
     if (m === 'DELETE') {
-      if (!ev) { res.writeHead(404, { 'DAV': '1, 2, 3, calendar-access' }); return res.end(); }
-      if (user.role !== 'admin' && ev.created_by !== user.id && !canWriteCat(user, cat)) { res.writeHead(403, { 'DAV': '1, 2, 3, calendar-access' }); return res.end(); }
+      if (!ev) { res.writeHead(404, { 'DAV': '1, 2, 3, calendar-access', 'Connection': 'close' }); return res.end(); }
+      if (user.role !== 'admin' && ev.created_by !== user.id && !canWriteCat(user, cat)) { res.writeHead(403, { 'DAV': '1, 2, 3, calendar-access', 'Connection': 'close' }); return res.end(); }
       db._data.events = db._data.events.filter(e => e.id !== evId);
       db._data.event_members = db._data.event_members.filter(x => x.event_id !== evId);
       db._save();
-      res.writeHead(204); return res.end();
+      res.writeHead(204, { 'Connection': 'close' }); return res.end();
     }
     if (m === 'PUT') {
       let body = '';
       for await (const chunk of req) body += chunk;
       const parsed = parseICSEvent(body);
-      if (!parsed.start) { res.writeHead(400, { 'DAV': '1, 2, 3, calendar-access' }); return res.end('VEVENT invalide'); }
+      if (!parsed.start) { res.writeHead(400, { 'DAV': '1, 2, 3, calendar-access', 'Connection': 'close' }); return res.end('VEVENT invalide'); }
       const now = new Date().toISOString();
       const existing = db._data.events.find(e => e.id === evId && e.category_id === cat.id);
       if (existing) {
-        if (user.role !== 'admin' && existing.created_by !== user.id && !canWriteCat(user, cat)) { res.writeHead(403, { 'DAV': '1, 2, 3, calendar-access' }); return res.end(); }
+        if (user.role !== 'admin' && existing.created_by !== user.id && !canWriteCat(user, cat)) { res.writeHead(403, { 'DAV': '1, 2, 3, calendar-access', 'Connection': 'close' }); return res.end(); }
         existing.title = parsed.summary;
         existing.description = parsed.description;
         existing.start_time = parsed.start.iso;
@@ -256,12 +257,12 @@ ${data}
         db._data.event_members.push({ event_id: evId, user_id: user.id });
         db._save();
       }
-      res.writeHead(existing ? 204 : 201, { 'ETag': `"${now}"` });
+      res.writeHead(existing ? 204 : 201, { 'Connection': 'close', 'ETag': `"${now}"` });
       return res.end();
     }
   }
 
-  res.writeHead(404, { 'Content-Type': 'text/plain', 'DAV': '1, 2, 3, calendar-access' });
+  res.writeHead(404, { 'Content-Type': 'text/plain', 'DAV': '1, 2, 3, calendar-access', 'Connection': 'close' });
   res.end('CalDAV: not found');
 }
 
