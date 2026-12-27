@@ -52,19 +52,20 @@ app/
 
 - `https://www.bonnier.fr` → WordPress fonctionne toujours ✅
 - `https://app.bonnier.fr` → page de connexion de l'app ✅
-- Login : `ludovic@famille.local` / `admin123`
+- Login : `ludovic@famille.local` (lien magique reçu par email)
 - **« Copier le lien iCal »** → `https://app.bonnier.fr/ics/<token>.ics` → à coller dans Outlook
 
 ## 6️⃣ Mises à jour
 
 Re-uploader les fichiers modifiés par FTP dans `/app/` (ou re-dézipper), puis **redémarrer le module Node** (onglet Modules). Si le repo GitHub est public et le déploiement Git configuré, chaque `git push` redéploie automatiquement.
 
-## 7️⃣ Premier lancement — changer les mots de passe ⚠️
+## 7️⃣ Premier lancement — première connexion ⚠️
 
-Les comptes sont créés avec des mots de passe par défaut (`CHANGE_ME_admin`, `CHANGE_ME_parent`, `CHANGE_ME_enfant`) ou définis par les variables d'environnement `PWD_ADMIN`, `PWD_PARENT`, `PWD_ENFANT`, `ADMIN_EMAIL`.
+L'application se connecte par **lien magique envoyé par email** (rien à mémoriser) :
 
-1. Connecte-toi avec `ludovic@famille.local` / `CHANGE_ME_admin` (ou ton `ADMIN_EMAIL`/`PWD_ADMIN`)
-2. Va dans **⚙️ Administration** → change le mot de passe de chaque membre (colonne mot de passe) — les mots de passe sont stockés dans `app/backend/data.json` sur le serveur
+1. Renseigne la configuration SMTP dans **⚙️ Administration** → onglet **Réglages** (serveur, port, identifiant, adresse expéditrice)
+2. Connecte-toi avec `ludovic@famille.local` : demande un lien magique, puis clique sur le lien reçu par email
+3. Depuis **⚙️ Administration** → onglet **Membres**, envoie un lien magique à chaque membre pour qu'il puisse se connecter
 
 ---
 

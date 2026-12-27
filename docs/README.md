@@ -15,12 +15,12 @@ Application web responsive + APK Android + intégration Outlook/Google Calendar 
 
 ## 👤 Comptes par défaut
 
-| Rôle | Email | Mot de passe | Couleur |
+| Rôle | Email | Connexion | Couleur |
 |---|---|---|---|
-| Admin | `ludovic@famille.local` | `admin123` | 🟠 Orange |
-| Parent | `yula@famille.local` | `parent123` | 🔴 Rouge |
-| Parent | `audrey@famille.local` | `parent123` | 🟢 Vert |
-| Enfant | `enfant@famille.local` | `enfant123` | 🔵 Bleu |
+| Admin | `ludovic@famille.local` | Lien magique envoyé par email | 🟠 Orange |
+| Parent | `yula@famille.local` | Lien magique envoyé par email | 🔴 Rouge |
+| Parent | `audrey@famille.local` | Lien magique envoyé par email | 🟢 Vert |
+| Enfant | `enfant@famille.local` | Lien magique envoyé par email | 🔵 Bleu |
 
 ## 🚀 Démarrage rapide
 

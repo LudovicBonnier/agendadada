@@ -79,7 +79,7 @@ certbot --nginx -d app.bonnier.fr
 ## 7️⃣ Vérifier
 
 - `https://app.bonnier.fr` → la page de connexion s'affiche
-- Se connecter avec `ludovic@famille.local / admin123`
+- Se connecter avec `ludovic@famille.local` (lien magique reçu par email)
 - Cliquer sur **« Copier le lien iCal »** → l'URL est maintenant `https://app.bonnier.fr/ics/....ics`
 - L'ajouter dans Outlook : *Ajouter un calendrier > S'abonner à partir du web*
 
