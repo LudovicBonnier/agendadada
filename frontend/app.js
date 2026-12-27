@@ -934,6 +934,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const closeSidebar = () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); };
   $('#btn-agendas').addEventListener('click', () => { sidebar.classList.add('open'); overlay.classList.add('show'); });
   overlay.addEventListener('click', closeSidebar);
+  // Swipe vers la gauche sur le tiroir pour le fermer
+  let touchX = null, touchY = null;
+  sidebar.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }, { passive: true });
+  sidebar.addEventListener('touchend', e => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    const dy = e.changedTouches[0].clientY - touchY;
+    if (dx < -60 && Math.abs(dy) < 80) closeSidebar(); // swipe gauche > 60px
+    touchX = touchY = null;
+  }, { passive: true });
+  // Swipe vers la droite depuis le bord gauche de l'écran pour ouvrir le tiroir
+  let edgeX = null;
+  document.addEventListener('touchstart', e => {
+    if (e.touches[0].clientX < 24) edgeX = e.touches[0].clientX;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (edgeX === null) return;
+    if (e.changedTouches[0].clientX - edgeX > 80) { sidebar.classList.add('open'); overlay.classList.add('show'); }
+    edgeX = null;
+  }, { passive: true });
   $$('.sidebar-section h3').forEach(h => h.addEventListener('click', () => {
     const ul = h.parentElement.querySelector('.cal-list, .btn-block, select');
     if (ul) ul.classList.toggle('collapsed');
