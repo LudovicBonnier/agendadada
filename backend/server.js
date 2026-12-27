@@ -454,17 +454,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   // --- CalDAV (module dédié, auth Basic email + token CalDAV) : aucune route existante modifiée ---
-  // well-known : les clients CalDAV (DAVx⁵…) sondent /.well-known/caldav à la racine pour découvrir le serveur
-  // -> on y répond directement comme /caldav/ (GET: redirect 301, PROPFIND/OPTIONS: réponse CalDAV)
+  // well-known (RFC 6764) : les clients CalDAV (DAVx⁵…) sondent /.well-known/caldav
+  // et s'attendent à une redirection 301 vers le vrai chemin — pour TOUTES les méthodes
   if (p === '/.well-known/caldav' || p === '/.well-known/caldav/') {
-    if (m === 'GET' || m === 'HEAD') {
-      res.writeHead(301, { 'Location': '/caldav/' });
-      return res.end();
-    }
-    const { handleCaldav } = require('./caldav');
-    const url2 = new URL(req.url, 'http://x');
-    url2.pathname = '/caldav/';
-    return handleCaldav(req, res, url2);
+    res.writeHead(301, { 'Location': '/caldav/', 'DAV': '1, 2, 3, calendar-access', 'Connection': 'close' });
+    return res.end();
   }
   if (p === '/caldav' || p.startsWith('/caldav/')) {
     const { handleCaldav } = require('./caldav');
