@@ -573,6 +573,8 @@ tr.file-obsolete a { color: var(--text-dim); }
   }
   .sidebar.open { transform: translateX(0); }
   .cal-cell { min-height: 55px; padding: 2px; }
+  .cal-dow { font-size: .62rem; padding: .3rem 0; }
+  .cal-cell .day-num { font-size: .72rem; }
   .cal-event { font-size: .6rem; padding: 1px 4px; }
   #month-label { font-size: 1rem; min-width: 110px; }
   .cal-toolbar { gap: .5rem; padding: .5rem; }

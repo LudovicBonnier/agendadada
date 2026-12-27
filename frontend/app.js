@@ -410,7 +410,9 @@ function renderMonthView() {
 
   const grid = $('#calendar');
   grid.innerHTML = '';
-  grid.classList.remove('week-view', 'day-view', 'year-view', 'time-grid');
+  grid.className = 'calendar-grid';
+  grid.style.removeProperty('--ndays');
+  grid.style.removeProperty('--nhours');
 
   DAYS.forEach(d => {
     const el = document.createElement('div');
