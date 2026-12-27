@@ -103,7 +103,7 @@ function decSecret(stored) {
 
 // --- Envoi de mail SMTP minimal (zéro dépendance) ---
 // cfg: { host, port, secure ('tls' = 465 implicite / 'starttls' = 587), user, pass, from }
-function smtpSend(cfg, to, subject, text) {
+function smtpSend(cfg, to, subject, text, html) {
   return new Promise((resolve, reject) => {
     if (!cfg || !cfg.host) return reject(new Error('SMTP non configuré (voir Réglages admin)'));
     const port = parseInt(cfg.port || '465', 10);
@@ -149,7 +149,7 @@ function smtpSend(cfg, to, subject, text) {
           case 'data':
             ok(/^354/); mode = 'body';
             send('From: ' + from + '\r\nTo: ' + to + '\r\nSubject: ' + subject +
-                 '\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n' + text + '\r\n.');
+                 '\r\nMIME-Version: 1.0\r\nContent-Type: ' + (html ? 'text/html' : 'text/plain') + '; charset=utf-8\r\n\r\n' + (html || text) + '\r\n.');
             break;
           case 'body': ok(/^250/); send('QUIT'); resolve(true); break;
           default: throw new Error('état SMTP inconnu ' + mode);
@@ -179,6 +179,8 @@ function smtpSend(cfg, to, subject, text) {
   });
 }
 
+function smtpSendHtml(cfg, to, subject, html) { return smtpSend(cfg, to, subject, '', html); }
+
 function smtpConfig() {
   const s = db.getSettings();
   return {
@@ -193,9 +195,16 @@ function publicBaseUrl() {
 async function sendMagicLinkMail(user, mtoken) {
   const url = publicBaseUrl() + '/magic?token=' + mtoken;
   const apkUrl = 'https://github.com/LudovicBonnier/agendadada/releases/download/apk-latest/app-debug.apk';
-  await smtpSend(smtpConfig(), user.email,
-    'Appdada — lien de connexion',
-    `Bonjour ${user.name},\n\nVoici ton lien magique de connexion à Appdada (valable 5 minutes, usage unique) :\n\n${url}\n\n📱 Application Android (APK) à installer si ce n'est pas déjà fait :\n${apkUrl}\n\nSi tu n'es pas à l'origine de cette demande, ignore ce mail.\n\n— Appdada, t'en es fada !`);
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const body = `Bonjour ${esc(user.name)},<br><br>
+Voici ton <b>lien magique de connexion</b> à Appdada (valable 5 minutes, usage unique) :<br><br>
+<a href="${url}" style="display:inline-block;background:#f59e0b;color:#1a1a2e;font-weight:bold;padding:12px 22px;border-radius:10px;text-decoration:none">🔗 Se connecter à Appdada</a><br>
+<span style="font-size:12px;color:#666">Si le bouton ne marche pas, copie ce lien : ${esc(url)}</span><br><br>
+📱 Application Android (APK) à installer si ce n'est pas déjà fait :<br>
+<a href="${apkUrl}" style="color:#f59e0b">${esc(apkUrl)}</a><br><br>
+Si tu n'es pas à l'origine de cette demande, ignore ce mail.<br><br>
+— Appdada, t'en es fada !`;
+  await smtpSendHtml(smtpConfig(), user.email, 'Appdada — lien de connexion', body);
 }
 
 function auth(req) {
