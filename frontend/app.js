@@ -570,11 +570,18 @@ async function openAdmin() {
     await loadMembers();
     renderSidebar();
   }));
-  $('#admin-modal').classList.remove('hidden');
+  $('#admin-page').classList.remove('hidden');
+  $('.main-layout').classList.add('hidden');
+  $('#fab-add').style.display = 'none';
   renderAdminFiles();
   renderAdminCategories();
   renderAdminDevices();
   renderAdminAudit();
+}
+function closeAdmin() {
+  $('#admin-page').classList.add('hidden');
+  $('.main-layout').classList.remove('hidden');
+  $('#fab-add').style.display = '';
 }
 
 // --- Onglets de la modale admin ---
@@ -937,6 +944,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); }));
 
   $('#btn-admin').addEventListener('click', openAdmin);
+  $('#btn-close-admin').addEventListener('click', closeAdmin);
   $('#files-only-obsolete').addEventListener('change', renderAdminFiles);
   $('#chk-holidays').addEventListener('change', e => { showHolidays = e.target.checked; renderCalendar(); });
   $('#btn-save-zone').addEventListener('click', async () => {

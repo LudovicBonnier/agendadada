@@ -70,6 +70,11 @@ body {
 .hidden { display: none !important; }
 .page { height: 100vh; display: flex; flex-direction: column; }
 
+/* Page Administration : remplace le calendrier dans #app */
+#admin-page { flex: 1; height: auto; min-height: 0; background: var(--bg); }
+.admin-page-inner { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; background: var(--bg-card); }
+#admin-page .modal-header { position: sticky; top: 0; }
+
 /* ===== Login ===== */
 #login-page { justify-content: center; align-items: center; background: linear-gradient(135deg, #1a1a2e, #0f3460); }
 .login-card {
@@ -542,6 +547,7 @@ tr.file-obsolete a { color: var(--text-dim); }
   .modal-content { max-width: 100vw; width: 100vw; max-height: 94vh; min-width: 0; border-radius: 16px 16px 0 0; }
   .modal-wide { max-width: 100vw; width: 100vw; }
   .modal-header { padding: .8rem 1rem; }
+  #admin-page .admin-body { padding: .9rem; }
   .admin-body { padding: .9rem; }
   .admin-body h3 { font-size: 1rem; }
   .admin-body h3 small { display: block; margin-top: .15rem; }
