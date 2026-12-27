@@ -453,6 +453,12 @@ const server = http.createServer(async (req, res) => {
     return json(res, 201, { id, name: b.name, email: b.email, role: b.role, color: b.color });
   }
 
+  // --- CalDAV (module dédié, auth Basic email + token CalDAV) : aucune route existante modifiée ---
+  if (p === '/caldav' || p.startsWith('/caldav/')) {
+    const { handleCaldav } = require('./caldav');
+    return handleCaldav(req, res, url);
+  }
+
   // --- Routes protégées ---
   const user = auth(req);
   const protectedRoutes = p.startsWith('/api/') || p.startsWith('/ics/');
@@ -484,6 +490,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   // --- Profil utilisateur (nom + avatar) ---
+  // Token CalDAV personnel (pour DAVx⁵) — généré à la volée si absent
+  if (p === '/api/profile/caldav-token' && m === 'GET') {
+    const u = db.prepare('SELECT caldav_token FROM users WHERE id = ?').get(user.id);
+    let tok = u && u.caldav_token;
+    if (!tok) {
+      tok = crypto.randomUUID() + crypto.randomUUID();
+      db.prepare('UPDATE users SET caldav_token = ? WHERE id = ?').run(tok, user.id);
+    }
+    return json(res, 200, { token: tok, url: '/caldav/', full_url: (db.getSettings().public_url || '') + '/caldav/' });
+  }
   if (p === '/api/profile' && m === 'PUT') {
     const b = await readBody(req);
     const u = db._data.users.find(x => x.id === user.id);

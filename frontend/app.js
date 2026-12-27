@@ -972,6 +972,27 @@ async function addUser(e) {
 }
 
 // ===== Lien iCal =====
+// CalDAV : ouvre DAVx⁵ (si installé) avec l'URL préremplie, et copie l'URL + le token
+async function openCaldavSync() {
+  const data = await api('/api/profile/caldav-token');
+  const base = data.full_url.replace(/\/caldav\/$/, '');
+  const url = data.full_url;
+  try { await navigator.clipboard.writeText(url); } catch {}
+  // Essaie d'ouvrir DAVx⁵ (package at.bitfire.davx5) via intent
+  try { window.location.href = 'intent://#Intent;package=at.bitfire.davx5;action=android.intent.action.VIEW;end'; } catch {}
+  alert(
+    '🔄 Synchronisation CalDAV (sans compte Google)\n\n' +
+    '1. Installe DAVx⁵ depuis F-Droid (s\'il n\'est pas ouvert automatiquement).\n' +
+    '2. Dans DAVx⁵ : ＋ > « Se connecter » puis saisis :\n' +
+    '   • Serveur : ' + url + '\n' +
+    '   • Utilisateur : ' + currentUser.email + '\n' +
+    '   • Mot de passe : ' + data.token + '\n' +
+    '3. Coche les calendriers à synchroniser.\n\n' +
+    '✅ L\'URL du serveur est copiée dans le presse-papiers.\n' +
+    'Le compte apparaîtra ensuite dans Réglages Android > Comptes > DAVx⁵.'
+  );
+}
+
 async function copyIcsLink() {
   const data = await api('/api/my-ics');
   // Pour Outlook/Exchange, utiliser l'URL réseau (IP locale), pas localhost
@@ -1266,4 +1287,6 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAdminCategories();
   });
   $('#btn-ics').addEventListener('click', copyIcsLink);
+  const btnCaldav = $('#btn-caldav');
+  if (btnCaldav) btnCaldav.addEventListener('click', openCaldavSync);
 });
