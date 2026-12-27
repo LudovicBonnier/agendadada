@@ -26,6 +26,7 @@ async function api(path, opts = {}) {
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { 'Authorization': 'Bearer ' + token } : {}),
+        ...(() => { const dn = localStorage.getItem('app_device_name'); return dn ? { 'X-Device-Name': dn } : {}; })(),
         ...(opts.headers || {})
       }
     });
@@ -56,7 +57,10 @@ function toLocalInput(iso) {
 
 // ===== Auth =====
 async function login(email, password) {
-  const data = await api('/api/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+  const headers = { 'Content-Type': 'application/json' };
+  const devName = localStorage.getItem('app_device_name');
+  if (devName) headers['X-Device-Name'] = devName;
+  const data = await api('/api/login', { method: 'POST', headers, body: JSON.stringify({ email, password }) });
   token = data.token;
   currentUser = data.user;
   localStorage.setItem('app_token', token);
@@ -823,26 +827,30 @@ async function renderAdminAudit() {
 async function renderAdminDevices() {
   const tbody = $('#admin-devices-body');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="6">Chargement…</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="8">Chargement…</td></tr>';
   let devices = [];
-  try { devices = await api('/api/admin/devices'); } catch { tbody.innerHTML = '<tr><td colspan="6">Erreur de chargement</td></tr>'; return; }
+  try { devices = await api('/api/admin/devices'); } catch { tbody.innerHTML = '<tr><td colspan="8">Erreur de chargement</td></tr>'; return; }
   tbody.innerHTML = '';
-  if (!devices.length) { tbody.innerHTML = '<tr><td colspan="6" style="color:var(--text-dim)">Aucune session active</td></tr>'; return; }
+  if (!devices.length) { tbody.innerHTML = '<tr><td colspan="8" style="color:var(--text-dim)">Aucune session active</td></tr>'; return; }
   const fmt = iso => iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const esc = s => (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   devices.forEach(d => {
     const tr = document.createElement('tr');
+    const ipTxt = d.ip ? d.ip + (d.city ? `<br><small style="color:var(--text-dim)">${esc(d.city)}${d.country ? ', ' + esc(d.country) : ''}</small>` : '') : '—';
     tr.innerHTML = `
-      <td>${d.user ? d.user.name + '<br><small style="color:var(--text-dim)">' + d.user.email + '</small>' : '—'}</td>
-      <td title="${(d.device||'').replace(/"/g,'&quot;')}">${d.parsed ? d.parsed.icon + ' ' + d.parsed.label.replace(/</g,'&lt;') : (d.device || '—')}</td>
-      <td>${fmt(d.created_at)}</td>
+      <td>${d.user ? esc(d.user.name) + '<br><small style="color:var(--text-dim)">' + esc(d.user.email) + '</small>' : '—'}</td>
+      <td title="${esc(d.device)}">${d.parsed ? d.parsed.icon + ' ' + esc(d.parsed.label) : esc(d.device || '—')}</td>
+      <td>${d.hostname ? esc(d.hostname) : '<small style="color:var(--text-dim)">—</small>'}</td>
+      <td>${ipTxt}</td>
+      <td>${d.sessions > 1 ? d.sessions + ' sessions' : '1'}</td>
       <td>${fmt(d.last_seen)}</td>
       <td>${fmt(d.expires_at)}</td>
-      <td><button class="mini-btn dev-revoke" data-token="${d.full_token}" title="Révoquer cette session (déconnexion forcée)">🚫</button></td>`;
+      <td><button class="mini-btn dev-revoke" data-tokens="${d.tokens.map(t => encodeURIComponent(t)).join(',')}" title="Révoquer toutes les sessions de cet appareil (déconnexion forcée)">🚫</button></td>`;
     tbody.appendChild(tr);
   });
   tbody.querySelectorAll('.dev-revoke').forEach(btn => btn.addEventListener('click', async () => {
-    if (!confirm('Révoquer cette session ? L\'appareil devra se réidentifier.')) return;
-    await api(`/api/admin/devices/${encodeURIComponent(btn.dataset.token)}`, { method: 'DELETE' });
+    if (!confirm('Révoquer toutes les sessions de cet appareil ? Il devra se réidentifier.')) return;
+    for (const t of btn.dataset.tokens.split(',')) await api(`/api/admin/devices/${t}`, { method: 'DELETE' });
     renderAdminDevices();
   }));
 }
@@ -1031,6 +1039,7 @@ async function openProfile() {
   $('#profile-email').value = currentUser.email;
   $('#profile-day-start').value = currentUser.day_start ?? 8;
   $('#profile-day-end').value = currentUser.day_end ?? 22;
+  $('#profile-device-name').value = localStorage.getItem('app_device_name') || '';
   const prev = $('#profile-avatar-preview'), ph = $('#profile-avatar-placeholder');
   if (currentUser.avatar) { prev.src = `/api/avatar/${currentUser.id}`; prev.classList.remove('hidden'); ph.classList.add('hidden'); }
   else { prev.classList.add('hidden'); ph.classList.remove('hidden'); }
@@ -1056,6 +1065,8 @@ async function saveProfile(e) {
     }) });
     currentUser = { ...currentUser, ...r };
     localStorage.setItem('app_user', JSON.stringify(currentUser));
+    const dn = $('#profile-device-name').value.trim();
+    if (dn) localStorage.setItem('app_device_name', dn); else localStorage.removeItem('app_device_name');
     renderTopbarAvatar();
     msg.textContent = '✅ Enregistré'; msg.style.color = '#22c55e';
     await loadMembers(); renderSidebar();

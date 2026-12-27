@@ -147,6 +147,9 @@
         <label>Email (non modifiable)
           <input type="email" id="profile-email" readonly style="opacity:.6;padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">
         </label>
+        <label>Nom de cet appareil (vu dans l'admin)
+          <input type="text" id="profile-device-name" placeholder="ex : Galaxy A54 de Yula" style="padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">
+        </label>
         <div class="form-row">
           <label>Journée de
             <input type="number" id="profile-day-start" min="0" max="23" style="padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">
@@ -220,7 +223,7 @@
         <div class="admin-tab-panel" data-panel="devices">
         <h3>🔌 Appareils connus <small style="font-weight:400;color:var(--text-dim)">(sessions actives — restent connectées 3 mois sans réidentification)</small></h3>
         <div class="table-scroll"><table class="admin-table">
-          <thead><tr><th>Membre</th><th>Appareil</th><th>1ʳᵉ connexion</th><th>Dernière activité</th><th>Expiration</th><th>Action</th></tr></thead>
+          <thead><tr><th>Membre</th><th>Appareil</th><th>Hostname</th><th>IP publique</th><th>Sessions</th><th>Dernière activité</th><th>Expiration</th><th>Action</th></tr></thead>
           <tbody id="admin-devices-body"></tbody>
         </table></div>
         </div>

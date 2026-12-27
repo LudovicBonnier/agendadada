@@ -8,7 +8,7 @@ const DATA_FILE = path.join(__dirname, 'data.json');
 const TMP_FILE = DATA_FILE + '.tmp';
 
 function load() {
-  const empty = { users: [], events: [], event_members: [], categories: [], external_calendars: [], sessions: {}, magic_tokens: {}, audit: [], settings: { school_zone: 'A' } };
+  const empty = { users: [], events: [], event_members: [], categories: [], external_calendars: [], sessions: {}, magic_tokens: {}, audit: [], settings: { school_zone: 'A' }, geoip: {} };
   if (fs.existsSync(DATA_FILE)) {
     try {
       const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
@@ -17,6 +17,7 @@ function load() {
       if (!d.sessions) d.sessions = {};
       if (!d.magic_tokens) d.magic_tokens = {};
       if (!d.audit) d.audit = [];
+      if (!d.geoip) d.geoip = {};
       // Purge des sessions expirées au chargement
       const now = Date.now();
       for (const t of Object.keys(d.sessions)) if (!d.sessions[t].expires_at || d.sessions[t].expires_at < now) delete d.sessions[t];
@@ -75,22 +76,25 @@ module.exports = {
   // Sessions persistantes (durée de vie 90 jours) + liens magiques
   SESSION_TTL_MS: 90 * 24 * 3600 * 1000,
   MAGIC_TTL_MS: 5 * 60 * 1000,
-  createSession(userId, device) {
+  createSession(userId, device, ip, hostname) {
     const token = crypto.randomUUID() + crypto.randomUUID();
     const now = Date.now();
-    db.sessions[token] = { user_id: userId, device: (device || 'Appareil inconnu').slice(0, 180), created_at: new Date(now).toISOString(), last_seen: new Date(now).toISOString(), expires_at: now + this.SESSION_TTL_MS };
+    db.sessions[token] = { user_id: userId, device: (device || 'Appareil inconnu').slice(0, 180), ip: ip || null, hostname: hostname || null, created_at: new Date(now).toISOString(), last_seen: new Date(now).toISOString(), expires_at: now + this.SESSION_TTL_MS };
     save(db);
     return token;
   },
+  // Cache géo / PTR par IP publique (évite d'appeler un service externe à chaque requête)
+  getGeo(ip) { return db.geoip[ip] || null; },
+  setGeo(ip, data) { if (ip) { db.geoip[ip] = { ...data, ts: Date.now() }; save(db); } },
   getSession(token) {
     const s = db.sessions[token];
     if (!s) return null;
     if (!s.expires_at || s.expires_at < Date.now()) { delete db.sessions[token]; save(db); return null; }
     return s;
   },
-  touchSession(token) {
+  touchSession(token, ip, hostname) {
     const s = db.sessions[token];
-    if (s) { s.last_seen = new Date().toISOString(); save(db); }
+    if (s) { s.last_seen = new Date().toISOString(); if (ip) s.ip = ip; if (hostname) s.hostname = hostname; save(db); }
   },
   deleteSession(token) { if (db.sessions[token]) { delete db.sessions[token]; save(db); } },
   listSessions() { return db.sessions; },

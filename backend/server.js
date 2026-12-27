@@ -6,7 +6,37 @@ const path = require('path');
 const crypto = require('crypto');
 const net = require('net');
 const tls = require('tls');
+const dns = require('dns').promises;
 const db = require('./db');
+
+// IP publique du client (Apache renseigne X-Forwarded-For)
+function clientIp(req) {
+  const xff = req.headers['x-forwarded-for'];
+  let ip = xff ? xff.split(',')[0].trim() : (req.socket.remoteAddress || '');
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  return ip || null;
+}
+function isPrivateIp(ip) {
+  return !ip || ip === '127.0.0.1' || ip === '::1' || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+}
+// Géolocalisation + hostname PTR, mis en cache dans data.json (cache 30 jours)
+async function geoLookup(ip) {
+  if (!ip) return null;
+  const cached = db.getGeo(ip);
+  if (cached && Date.now() - (cached.ts || 0) < 30 * 24 * 3600 * 1000) return cached;
+  const out = { ip, city: null, country: null, hostname: null };
+  if (isPrivateIp(ip)) { out.city = 'Réseau local'; out.country = 'FR'; db.setGeo(ip, out); return out; }
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch('https://ipwho.is/' + encodeURIComponent(ip) + '?fields=city,country,country_code', { signal: ctrl.signal, headers: { 'User-Agent': 'Appdada/1.0' } });
+    clearTimeout(t);
+    if (res.ok) { const j = await res.json(); out.city = j.city || null; out.country = j.country || null; }
+  } catch {}
+  try { const ptr = await dns.reverse(ip); if (ptr && ptr[0]) out.hostname = ptr[0].replace(/\.$/, ''); } catch {}
+  db.setGeo(ip, out);
+  return out;
+}
 
 const PORT = process.env.PORT || 3000;
 const FRONTEND = path.join(__dirname, '..', 'frontend');
@@ -260,8 +290,11 @@ function auth(req) {
   const token = h.replace('Bearer ', '');
   const sess = token ? db.getSession(token) : null;
   if (!sess) return null;
-  // Met à jour last_seen au plus une fois par minute par session
-  if (!sess._touched || Date.now() - sess._touched > 60000) { sess._touched = Date.now(); db.touchSession(token); }
+  // Met à jour last_seen au plus une fois par minute par session (+ IP/hostname si fournis)
+  if (!sess._touched || Date.now() - sess._touched > 60000) {
+    sess._touched = Date.now();
+    db.touchSession(token, clientIp(req), req.headers['x-device-name'] || null);
+  }
   const user = db.prepare('SELECT id, name, email, role, color FROM users WHERE id = ?').get(sess.user_id);
   return user || null;
 }
@@ -370,7 +403,7 @@ const server = http.createServer(async (req, res) => {
       db.prepare('UPDATE users SET name=?, email=?, role=?, color=?, password=? WHERE id=?')
         .run(user.name, user.email, user.role, user.color, hashPwd(password), user.id);
     }
-    const token = db.createSession(user.id, req.headers['user-agent']);
+    const token = db.createSession(user.id, req.headers['user-agent'], clientIp(req), req.headers['x-device-name'] || null);
     log(user, 'login', (req.headers['user-agent'] || '').slice(0, 120));
     return json(res, 200, { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, color: user.color, avatar: user.avatar || null, day_start: user.day_start ?? 8, day_end: user.day_end ?? 22 } });
   }
@@ -398,7 +431,7 @@ const server = http.createServer(async (req, res) => {
     const mt = db.getMagicToken(mtoken);
     if (!mt) { res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end('<h1>❌ Lien invalide ou expiré</h1>'); }
     db.consumeMagicToken(mtoken);
-    const token = db.createSession(mt.user_id, 'Lien magique · ' + (req.headers['user-agent'] || ''));
+    const token = db.createSession(mt.user_id, 'Lien magique · ' + (req.headers['user-agent'] || ''), clientIp(req), req.headers['x-device-name'] || null);
     const user = db.prepare('SELECT id, name, email, role, color FROM users WHERE id = ?').get(mt.user_id);
     log(user, 'magic_login', 'connexion via lien magique');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -503,12 +536,35 @@ const server = http.createServer(async (req, res) => {
   // --- Appareils connus / sessions actives (admin) ---
   if (p === '/api/admin/devices' && m === 'GET') {
     if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
-    const list = Object.entries(db.listSessions()).map(([token, s]) => {
-      const u = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(s.user_id);
-      return { token: token.slice(0, 8) + '…', full_token: token, user: u ? { name: u.name, email: u.email, role: u.role } : null,
-               device: s.device, parsed: parseDevice(s.device || ''),
-               created_at: s.created_at, last_seen: s.last_seen, expires_at: new Date(s.expires_at).toISOString() };
-    }).sort((a, b) => (b.last_seen || '').localeCompare(a.last_seen || ''));
+    // Regroupe les sessions par appareil (membre + UA normalisé) pour éviter les doublons
+    const groups = {};
+    for (const [token, s] of Object.entries(db.listSessions())) {
+      const parsed = parseDevice(s.device || '');
+      const key = s.user_id + '|' + (parsed.model || parsed.label) + '|' + (parsed.os || '') + '|' + (parsed.browser || '');
+      if (!groups[key]) groups[key] = { user_id: s.user_id, device: s.device, parsed, tokens: [], ips: new Set(), hostnames: new Set(), created_at: s.created_at, last_seen: s.last_seen, expires_at: s.expires_at };
+      const g = groups[key];
+      g.tokens.push(token);
+      if (s.ip) g.ips.add(s.ip);
+      if (s.hostname) g.hostnames.add(s.hostname);
+      if (s.created_at < g.created_at) g.created_at = s.created_at;
+      if ((s.last_seen || '') > (g.last_seen || '')) g.last_seen = s.last_seen;
+      if (s.expires_at > g.expires_at) g.expires_at = s.expires_at;
+    }
+    const list = await Promise.all(Object.values(groups).map(async g => {
+      const u = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(g.user_id);
+      const ips = [...g.ips];
+      const geos = await Promise.all(ips.map(ip => geoLookup(ip)));
+      const geo = geos.find(x => x && (x.city || x.country)) || null;
+      const cached = ips.length ? db.getGeo(ips[0]) : null;
+      return { key: Buffer.from(Object.keys(groups).find(k => groups[k] === g)).toString('base64url'),
+               user: u ? { name: u.name, email: u.email, role: u.role } : null,
+               device: g.device, parsed: g.parsed,
+               hostname: [...g.hostnames][0] || (cached && cached.hostname) || (geo && geo.hostname) || null,
+               ip: ips[0] || null, city: geo && geo.city, country: geo && geo.country,
+               sessions: g.tokens.length, tokens: g.tokens,
+               created_at: g.created_at, last_seen: g.last_seen, expires_at: new Date(g.expires_at).toISOString() };
+    }));
+    list.sort((a, b) => (b.last_seen || '').localeCompare(a.last_seen || ''));
     return json(res, 200, list);
   }
   const dm = p.match(/^\/api\/admin\/devices\/(.+)$/);
