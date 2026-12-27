@@ -124,6 +124,10 @@ function canWriteCat(user, cat) {
 async function handleCaldav(req, res, url) {
   const p = url.pathname.replace(/\/+$/, '') || '/caldav';
   const m = req.method;
+  // Vide le corps des requêtes (PROPFIND/REPORT en envoient un) : sinon le keep-alive
+  // désynchronise la connexion et le client (DAVx⁵) reste bloqué en attente.
+  // (PUT lit son body plus bas : on ne resume pas dans ce cas)
+  if (m !== 'PUT') req.resume();
   const user = authCaldav(req);
 
   if (m === 'OPTIONS') return xml(res, 200, '');
