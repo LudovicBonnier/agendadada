@@ -38,6 +38,7 @@
 
     <!-- Barre supérieure -->
     <header class="topbar">
+      <button id="btn-agendas" class="icon-btn btn-agendas" title="Agendas & réglages">☰</button>
       <h1><img src="logo.svg" alt="" style="height:1.3em;vertical-align:-0.25em"> Appdada, t'en es fada !</h1>
       <div class="topbar-right">
         <div class="profile-menu">
@@ -93,6 +94,16 @@
           <button id="btn-admin" class="btn-secondary btn-block">Gérer la famille</button>
         </div>
 
+        <!-- Section thème (mobile / accès rapide) -->
+        <div class="sidebar-section">
+          <h3>🎨 Thème</h3>
+          <select id="theme-select-mobile" class="dropdown-select" style="width:100%">
+            <option value="dark">🌙 Sombre</option>
+            <option value="light">☀️ Clair</option>
+            <option value="system">💻 Système</option>
+          </select>
+        </div>
+
         <!-- Section intégration calendrier externe -->
         <div class="sidebar-section">
           <h3>🔗 Mon lien calendrier</h3>
@@ -112,11 +123,15 @@
           <h2 id="month-label"></h2>
           <div class="view-toggle">
             <button class="view-btn active" data-view="month">Mois</button>
+            <button class="view-btn" data-view="week">Semaine</button>
+            <button class="view-btn" data-view="day">Jour</button>
           </div>
         </div>
         <div id="calendar" class="calendar-grid"></div>
       </main>
     </div>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <button id="fab-add" class="fab-add" title="Ajouter un événement">＋</button>
   </div>
 
   <!-- ========== MODALE : Nouvel événement ========== -->
@@ -129,7 +144,9 @@
       <form id="event-form">
         <input type="hidden" id="event-id">
         <label>Propriétaire
-          <input type="text" id="event-owner" readonly style="opacity:.7;cursor:not-allowed">
+          <select id="event-category">
+            <option value="">— Moi (créateur) —</option>
+          </select>
         </label>
         <label>Titre
           <input type="text" id="event-title" required placeholder="Ex: Dîner chez mamie">
@@ -207,6 +224,16 @@
           <input type="color" id="new-color" value="#3b82f6">
           <button type="submit" class="btn-primary">Ajouter</button>
           <span id="add-user-error" class="error" style="width:100%"></span>
+        </form>
+        <h3>🏷️ Catégories d'événements <small style="font-weight:400;color:var(--text-dim)">(le propriétaire d'un événement est la catégorie ; tous les membres de la catégorie peuvent le modifier)</small></h3>
+        <table class="admin-table">
+          <thead><tr><th>Couleur</th><th>Nom</th><th>Membres autorisés</th><th>Action</th></tr></thead>
+          <tbody id="admin-cats-body"></tbody>
+        </table>
+        <form id="add-cat-form" class="add-user-form">
+          <input type="text" id="new-cat-name" placeholder="Nom de la catégorie" required>
+          <input type="color" id="new-cat-color" value="#f59e0b">
+          <button type="submit" class="btn-primary">Ajouter la catégorie</button>
         </form>
         <h3>📎 Documents déposés <label style="font-size:.75rem;font-weight:400;color:var(--text-dim)"><input type="checkbox" id="files-only-obsolete"> n'afficher que les obsolètes (événement passé)</label></h3>
         <table class="admin-table">

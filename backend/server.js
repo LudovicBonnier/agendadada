@@ -90,6 +90,13 @@ function escapeICS(s) {
   return (s || '').replace(/\\/g, '\\\\').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 }
 
+function canEditEvent(user, ev) {
+  if (user.role === 'admin') return true;
+  if (ev.created_by === user.id) return true;
+  if (ev.category_id) { const c = db.getCategory(ev.category_id); if (c && (c.member_ids || []).includes(user.id)) return true; }
+  return false;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
@@ -147,6 +154,30 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, db.getEventsWithMembers(from, to, member));
   }
 
+  // --- Catégories d'événements (admin gère, tous les membres voient) ---
+  if (p === '/api/categories' && m === 'GET') {
+    return json(res, 200, db.getCategories().map(c => ({ ...c, members: (c.member_ids||[]).map(id => { const u = db.prepare('SELECT id, name, email, role, color FROM users WHERE id = ?').get(id); return u; }).filter(Boolean) })));
+  }
+  if (p === '/api/categories' && m === 'POST') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    const b = await readBody(req);
+    const cat = { id: crypto.randomUUID(), name: b.name, color: b.color || '#8b5cf6', member_ids: b.member_ids || [] };
+    db.addCategory(cat);
+    return json(res, 201, cat);
+  }
+  let cm = p.match(/^\/api\/categories\/([a-f0-9-]+)$/);
+  if (cm && m === 'PUT') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    const b = await readBody(req);
+    db.updateCategory(cm[1], { name: b.name, color: b.color, member_ids: b.member_ids });
+    return json(res, 200, { success: true });
+  }
+  if (cm && m === 'DELETE') {
+    if (user.role !== 'admin') return json(res, 403, { error: 'Droits insuffisants' });
+    db.deleteCategory(cm[1]);
+    return json(res, 200, { success: true });
+  }
+
   if (p === '/api/events' && m === 'POST') {
     const b = await readBody(req);
     if (!b.title || !b.start_time || !b.end_time) return json(res, 400, { error: 'Titre, début et fin requis' });
@@ -155,6 +186,9 @@ const server = http.createServer(async (req, res) => {
     const id = crypto.randomUUID();
     db.prepare('INSERT INTO events (id, title, description, start_time, end_time, all_day, location, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, b.title, b.description || '', b.start_time, b.end_time, b.all_day ? 1 : 0, b.location || '', user.id);
+    // catégorie propriétaire (si choisie)
+    if (b.category_id && db.getCategory(b.category_id)) db._data.events.find(e => e.id === id).category_id = b.category_id;
+    db._save();
     for (const mm of members) db.prepare('INSERT INTO event_members (event_id, user_id) VALUES (?, ?)').run(id, mm);
     return json(res, 201, db.prepare('SELECT * FROM events WHERE id = ?').get(id));
   }
@@ -204,10 +238,15 @@ const server = http.createServer(async (req, res) => {
   if (mm && m === 'PUT') {
     const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(mm[1]);
     if (!ev) return json(res, 404, { error: 'Événement introuvable' });
-    if (user.role !== 'admin' && ev.created_by !== user.id) return json(res, 403, { error: 'Droits insuffisants' });
+    if (!canEditEvent(user, ev)) return json(res, 403, { error: 'Droits insuffisants' });
     const b = await readBody(req);
     db.prepare('UPDATE events SET title=?, description=?, start_time=?, end_time=?, all_day=?, location=? WHERE id=?')
       .run(b.title || ev.title, b.description ?? ev.description, b.start_time || ev.start_time, b.end_time || ev.end_time, b.all_day !== undefined ? (b.all_day?1:0) : ev.all_day, b.location ?? ev.location, mm[1]);
+    if (b.category_id !== undefined) {
+      const e2 = db._data.events.find(e => e.id === mm[1]);
+      if (b.category_id && db.getCategory(b.category_id)) e2.category_id = b.category_id; else delete e2.category_id;
+      db._save();
+    }
     if (b.member_ids) {
       let ids = b.member_ids;
       if (user.role === 'enfant') ids = [user.id];
@@ -219,7 +258,7 @@ const server = http.createServer(async (req, res) => {
   if (mm && m === 'DELETE') {
     const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(mm[1]);
     if (!ev) return json(res, 404, { error: 'Événement introuvable' });
-    if (user.role !== 'admin' && ev.created_by !== user.id) return json(res, 403, { error: 'Droits insuffisants' });
+    if (!canEditEvent(user, ev)) return json(res, 403, { error: 'Droits insuffisants' });
     db.prepare('DELETE FROM events WHERE id = ?').run(mm[1]);
     return json(res, 200, { success: true });
   }

@@ -3,11 +3,14 @@ const API = ''; // même origine
 let token = localStorage.getItem('app_token');
 let currentUser = JSON.parse(localStorage.getItem('app_user') || 'null');
 let allMembers = [];
+let allCategories = [];
 let allEvents = [];
-let visibleCalendars = new Set();
+let visibleCalendars = new Set();   // ids membres
+let visibleCategories = new Set();  // ids catégories
 let showHolidays = false;
 let currentDate = new Date(); // mois affiché
 let selectedDay = new Date();
+let viewMode = 'month'; // 'month' | 'week' | 'day'
 
 const $ = sel => document.querySelector(sel);
 const $$ = sel => document.querySelectorAll(sel);
@@ -85,7 +88,9 @@ async function showApp() {
 // ===== Membres =====
 async function loadMembers() {
   allMembers = await api('/api/members');
+  try { allCategories = await api('/api/categories'); } catch { allCategories = []; }
   visibleCalendars = new Set(allMembers.map(m => m.id));
+  visibleCategories = new Set(allCategories.map(c => c.id));
 }
 
 function renderSidebar() {
@@ -105,24 +110,147 @@ function renderSidebar() {
     });
     myList.appendChild(li);
   });
+  // Catégories dans "Autres agendas"
+  const sharedList = $('#shared-calendars');
+  if (sharedList) {
+    sharedList.innerHTML = '';
+    allCategories.forEach(c => {
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="cal-dot" style="background:${c.color}"></span> ${c.name} <input type="checkbox" class="cal-check" ${visibleCategories.has(c.id)?'checked':''} data-cat="${c.id}">`;
+      const cb = li.querySelector('input');
+      cb.addEventListener('change', () => {
+        if (cb.checked) visibleCategories.add(c.id); else visibleCategories.delete(c.id);
+        renderCalendar();
+      });
+      li.addEventListener('click', (e) => { if (e.target !== cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); } });
+      sharedList.appendChild(li);
+    });
+  }
 }
 
 // ===== Événements =====
+function viewRange() {
+  const d = new Date(currentDate);
+  if (viewMode === 'day') {
+    const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString();
+    const to = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59).toISOString();
+    return { from, to };
+  }
+  if (viewMode === 'week') {
+    const monday = new Date(d);
+    monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    return { from: new Date(monday.getFullYear(), monday.getMonth(), monday.getDate()).toISOString(),
+             to: new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate(), 23, 59).toISOString() };
+  }
+  const year = d.getFullYear(), month = d.getMonth();
+  return { from: new Date(year, month, 1).toISOString(), to: new Date(year, month + 1, 0, 23, 59).toISOString() };
+}
+
 async function loadEvents() {
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
-  const from = new Date(year, month, 1).toISOString();
-  const to = new Date(year, month + 1, 0, 23, 59).toISOString();
+  const { from, to } = viewRange();
   allEvents = await api(`/api/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
 }
 
+function visibleEventsForDay(dayStr) {
+  return allEvents.filter(ev => {
+    if (ev.start_time.slice(0, 10) !== dayStr) return false;
+    const catOk = !ev.category_id || visibleCategories.has(ev.category_id);
+    const memOk = ev.members.some(m => visibleCalendars.has(m.id));
+    return catOk && memOk;
+  });
+}
+
+function eventEl(ev) {
+  const el = document.createElement('div');
+  el.className = 'cal-event';
+  const owner = ev.category ? ev.category.name : ev.creator_name;
+  el.style.background = (ev.category && ev.category.color) || ev.creator_color || '#666';
+  el.textContent = `${ev.all_day ? '' : fmtTime(ev.start_time) + ' '}${ev.title}`;
+  el.title = `${ev.title}\n${fmtTime(ev.start_time)} - ${fmtTime(ev.end_time)}\nPropriétaire: ${owner}\nParticipants: ${ev.members.map(m=>m.name).join(', ')}`;
+  el.addEventListener('click', e => { e.stopPropagation(); openEventModal(ev); });
+  return el;
+}
+
 function renderCalendar() {
+  if (viewMode === 'week') return renderWeekView();
+  if (viewMode === 'day') return renderDayView();
+  return renderMonthView();
+}
+
+function updateViewLabel() {
+  const d = currentDate;
+  if (viewMode === 'day') {
+    $('#month-label').textContent = `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  } else if (viewMode === 'week') {
+    const monday = new Date(d); monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
+    $('#month-label').textContent = `${monday.getDate()} ${MONTHS[monday.getMonth()].slice(0,3)} – ${sunday.getDate()} ${MONTHS[sunday.getMonth()]} ${sunday.getFullYear()}`;
+  } else {
+    $('#month-label').textContent = `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  }
+}
+
+function renderWeekView() {
+  updateViewLabel();
+  const grid = $('#calendar');
+  grid.innerHTML = '';
+  grid.classList.add('week-view');
+  const monday = new Date(currentDate);
+  monday.setDate(currentDate.getDate() - ((currentDate.getDay() + 6) % 7));
+  const today = new Date();
+  DAYS.forEach((d, i) => {
+    const day = new Date(monday); day.setDate(monday.getDate() + i);
+    const el = document.createElement('div');
+    el.className = 'cal-dow';
+    el.textContent = `${d} ${day.getDate()}`;
+    if (day.toDateString() === today.toDateString()) el.classList.add('today');
+    grid.appendChild(el);
+  });
+  for (let i = 0; i < 7; i++) {
+    const day = new Date(monday); day.setDate(monday.getDate() + i);
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell week-cell';
+    if (day.toDateString() === today.toDateString()) cell.classList.add('today');
+    visibleEventsForDay(day.toISOString().slice(0, 10)).forEach(ev => cell.appendChild(eventEl(ev)));
+    cell.addEventListener('click', () => { selectedDay = new Date(day); openEventModal(null, day); });
+    grid.appendChild(cell);
+  }
+}
+
+function renderDayView() {
+  updateViewLabel();
+  const grid = $('#calendar');
+  grid.innerHTML = '';
+  grid.classList.add('day-view');
+  const dayStr = currentDate.toISOString().slice(0, 10);
+  const evs = visibleEventsForDay(dayStr).sort((a, b) => a.start_time.localeCompare(b.start_time));
+  const wrap = document.createElement('div');
+  wrap.className = 'day-list';
+  if (!evs.length) wrap.innerHTML = '<p class="day-empty">Aucun événement ce jour. Touchez pour en créer un 👆</p>';
+  evs.forEach(ev => {
+    const row = document.createElement('div');
+    row.className = 'day-event';
+    row.style.borderLeft = `4px solid ${(ev.category && ev.category.color) || ev.creator_color || '#666'}`;
+    row.innerHTML = `<div class="day-event-time">${ev.all_day ? 'Toute la journée' : `${fmtTime(ev.start_time)} – ${fmtTime(ev.end_time)}`}</div>
+      <div class="day-event-main"><strong>${ev.title}</strong>${ev.location ? ` · 📍 ${ev.location}` : ''}<br>
+      <small>Propriétaire : ${ev.category ? ev.category.name : ev.creator_name} · ${ev.members.map(m=>m.name).join(', ')}</small></div>`;
+    row.addEventListener('click', () => openEventModal(ev));
+    wrap.appendChild(row);
+  });
+  wrap.addEventListener('click', () => { selectedDay = new Date(currentDate); openEventModal(null, currentDate); });
+  grid.appendChild(wrap);
+}
+
+function renderMonthView() {
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
   $('#month-label').textContent = `${MONTHS[month]} ${year}`;
 
   const grid = $('#calendar');
   grid.innerHTML = '';
+  grid.classList.remove('week-view', 'day-view');
 
   DAYS.forEach(d => {
     const el = document.createElement('div');
@@ -154,22 +282,7 @@ function renderCalendar() {
 
     // Événements du jour visibles
     const dayStr = cellDate.toISOString().slice(0, 10);
-    const dayEvents = allEvents.filter(ev => {
-      const evDate = ev.start_time.slice(0, 10);
-      if (evDate !== dayStr) return false;
-      return ev.members.some(m => visibleCalendars.has(m.id));
-    });
-
-    dayEvents.forEach(ev => {
-      const evEl = document.createElement('div');
-      evEl.className = 'cal-event';
-      // Couleur = toujours celle du propriétaire (créateur) de l'événement
-      evEl.style.background = ev.creator_color || '#666';
-      evEl.textContent = `${ev.all_day ? '' : fmtTime(ev.start_time) + ' '}${ev.title}`;
-      evEl.title = `${ev.title}\n${fmtTime(ev.start_time)} - ${fmtTime(ev.end_time)}\nPropriétaire: ${ev.creator_name}\nParticipants: ${ev.members.map(m=>m.name).join(', ')}`;
-      evEl.addEventListener('click', e => { e.stopPropagation(); openEventModal(ev); });
-      cell.appendChild(evEl);
-    });
+    visibleEventsForDay(dayStr).forEach(ev => cell.appendChild(eventEl(ev)));
 
     // Jours fériés & vacances scolaires (Zone A)
     if (showHolidays) {
@@ -239,7 +352,18 @@ function openEventModal(event, date) {
   const modal = $('#event-modal');
   $('#modal-title').textContent = event ? 'Modifier l\'événement' : 'Nouvel événement';
   $('#event-id').value = event ? event.id : '';
-  $('#event-owner').value = event ? (event.creator_name || '') : currentUser.name;
+  // Sélecteur de catégorie (propriétaire de l'événement)
+  const catSel = $('#event-category');
+  catSel.innerHTML = '<option value="">— Moi (créateur) —</option>';
+  allCategories.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.name;
+    opt.style.color = c.color;
+    if (event && event.category_id === c.id) opt.selected = true;
+    catSel.appendChild(opt);
+  });
+  if (!event && currentUser.role === 'enfant') catSel.disabled = true;
   $('#event-title').value = event ? event.title : '';
   $('#event-desc').value = event ? (event.description || '') : '';
   $('#event-location').value = event ? (event.location || '') : '';
@@ -317,7 +441,8 @@ async function saveEvent(e) {
     end_time: new Date($('#event-end').value).toISOString(),
     all_day: $('#event-allday').checked,
     location: $('#event-location').value,
-    member_ids: memberIds
+    member_ids: memberIds,
+    category_id: $('#event-category').value || null
   };
   if (id) await api(`/api/events/${id}`, { method: 'PUT', body: JSON.stringify(body) });
   else await api('/api/events', { method: 'POST', body: JSON.stringify(body) });
@@ -339,6 +464,7 @@ async function deleteEvent() {
 
 // ===== Admin =====
 async function openAdmin() {
+  await loadMembers();
   const users = await api('/api/admin/users');
   window.usersCache = users;
   const tbody = $('#admin-users-body');
@@ -422,6 +548,66 @@ async function openAdmin() {
   }));
   $('#admin-modal').classList.remove('hidden');
   renderAdminFiles();
+  renderAdminCategories();
+}
+
+// --- Catégories d'événements (admin) ---
+async function renderAdminCategories() {
+  const tbody = $('#admin-cats-body');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  for (const c of allCategories) {
+    const tr = document.createElement('tr');
+    const membersTd = document.createElement('td');
+    allMembers.forEach(m => {
+      const lbl = document.createElement('label');
+      lbl.style.cssText = 'display:inline-flex;align-items:center;gap:.25rem;margin-right:.6rem;font-size:.8rem;cursor:pointer';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = (c.members || []).includes(m.id);
+      cb.addEventListener('change', async () => {
+        const members = allMembers.filter(mm => {
+          const el = tbody.querySelector(`input[data-cat="${c.id}"][value="${mm.id}"]`);
+          return el && el.checked;
+        }).map(mm => mm.id);
+        await api(`/api/categories/${c.id}`, { method: 'PUT', body: JSON.stringify({ members }) });
+        await loadMembers(); renderSidebar();
+      });
+      cb.dataset.cat = c.id; cb.value = m.id;
+      lbl.appendChild(cb);
+      const dot = document.createElement('span');
+      dot.className = 'cal-dot'; dot.style.background = m.color;
+      lbl.appendChild(dot);
+      lbl.appendChild(document.createTextNode(m.name));
+      membersTd.appendChild(lbl);
+    });
+    tr.innerHTML = `
+      <td><input type="color" value="${c.color}" data-cat-color="${c.id}"></td>
+      <td><input type="text" value="${c.name.replace(/"/g,'&quot;')}" data-cat-name="${c.id}" class="admin-input"></td>
+      <td></td>
+      <td><button class="mini-btn cat-save" data-id="${c.id}" title="Enregistrer">💾</button>
+          <button class="mini-btn cat-del" data-id="${c.id}" title="Supprimer">🗑</button></td>`;
+    tr.children[2].appendChild(membersTd);
+    tbody.appendChild(tr);
+  }
+  tbody.querySelectorAll('.cat-save').forEach(btn => btn.addEventListener('click', async () => {
+    const id = btn.dataset.id;
+    const name = tbody.querySelector(`[data-cat-name="${id}"]`)?.value;
+    const color = tbody.querySelector(`[data-cat-color="${id}"]`)?.value;
+    const members = allMembers.filter(mm => {
+      const el = tbody.querySelector(`input[data-cat="${id}"][value="${mm.id}"]`);
+      return el && el.checked;
+    }).map(mm => mm.id);
+    await api(`/api/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name, color, members }) });
+    await loadMembers(); renderSidebar();
+    renderAdminCategories();
+  }));
+  tbody.querySelectorAll('.cat-del').forEach(btn => btn.addEventListener('click', async () => {
+    if (!confirm('Supprimer cette catégorie ? Les événements associés repassent sur leur créateur.')) return;
+    await api(`/api/categories/${btn.dataset.id}`, { method: 'DELETE' });
+    await loadMembers(); renderSidebar();
+    renderAdminCategories();
+  }));
 }
 
 // --- Vue globale des documents (admin) ---
@@ -507,6 +693,7 @@ function initTheme() {
   const t = localStorage.getItem('appdada_theme') || 'dark';
   applyTheme(t);
   const sel = $('#theme-select'); if (sel) sel.value = t;
+  const selM = $('#theme-select-mobile'); if (selM) selM.value = t;
 }
 
 // ===== Détection mise à jour APK (uniquement en natif Capacitor) =====
@@ -533,10 +720,14 @@ document.addEventListener('DOMContentLoaded', () => {
     dd.addEventListener('click', e => e.stopPropagation()); // ne pas fermer quand on clique dans le menu
   }
   document.addEventListener('click', () => dd && dd.classList.add('hidden'));
-  $('#theme-select')?.addEventListener('change', e => {
-    localStorage.setItem('appdada_theme', e.target.value);
-    applyTheme(e.target.value);
-  });
+  const onThemeChange = v => {
+    localStorage.setItem('appdada_theme', v);
+    applyTheme(v);
+    const a = $('#theme-select'), b = $('#theme-select-mobile');
+    if (a) a.value = v; if (b) b.value = v;
+  };
+  $('#theme-select')?.addEventListener('change', e => onThemeChange(e.target.value));
+  $('#theme-select-mobile')?.addEventListener('change', e => onThemeChange(e.target.value));
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if ((localStorage.getItem('appdada_theme') || 'dark') === 'system') applyTheme('system');
   });
@@ -555,27 +746,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('#logout-btn').addEventListener('click', logout);
 
+  function navigate(dir) {
+    if (viewMode === 'day') currentDate.setDate(currentDate.getDate() + dir);
+    else if (viewMode === 'week') currentDate.setDate(currentDate.getDate() + dir * 7);
+    else currentDate.setMonth(currentDate.getMonth() + dir);
+    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
+  }
   $('#today-btn').addEventListener('click', () => {
     currentDate = new Date();
     selectedDay = new Date();
     loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
   });
-  $('#prev-month').addEventListener('click', () => {
-    currentDate.setMonth(currentDate.getMonth() - 1);
+  $('#prev-month').addEventListener('click', () => navigate(-1));
+  $('#next-month').addEventListener('click', () => navigate(1));
+  $('#mini-prev').addEventListener('click', () => navigate(-1));
+  $('#mini-next').addEventListener('click', () => navigate(1));
+
+  // Bascule Mois / Semaine / Jour
+  $$('.view-btn').forEach(btn => btn.addEventListener('click', () => {
+    viewMode = btn.dataset.view;
+    $$('.view-btn').forEach(b => b.classList.toggle('active', b === btn));
     loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
-  });
-  $('#next-month').addEventListener('click', () => {
-    currentDate.setMonth(currentDate.getMonth() + 1);
-    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
-  });
-  $('#mini-prev').addEventListener('click', () => {
-    currentDate.setMonth(currentDate.getMonth() - 1);
-    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
-  });
-  $('#mini-next').addEventListener('click', () => {
-    currentDate.setMonth(currentDate.getMonth() + 1);
-    loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
-  });
+  }));
+
+  // FAB mobile "+"
+  $('#fab-add').addEventListener('click', () => openEventModal(null, selectedDay));
+
+  // Tiroir "Agendas" (mobile)
+  const sidebar = $('#sidebar'), overlay = $('#sidebar-overlay');
+  const closeSidebar = () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); };
+  $('#btn-agendas').addEventListener('click', () => { sidebar.classList.add('open'); overlay.classList.add('show'); });
+  overlay.addEventListener('click', closeSidebar);
+  $$('.sidebar-section h3').forEach(h => h.addEventListener('click', () => {
+    const ul = h.parentElement.querySelector('.cal-list, .btn-block, select');
+    if (ul) ul.classList.toggle('collapsed');
+  }));
 
   $('#btn-new-event').addEventListener('click', () => openEventModal(null, selectedDay));
   $('#event-form').addEventListener('submit', saveEvent);
@@ -596,5 +801,16 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => $('#zone-msg').textContent = '', 2500);
   });
   $('#add-user-form').addEventListener('submit', addUser);
+  $('#add-cat-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await api('/api/categories', { method: 'POST', body: JSON.stringify({
+      name: $('#new-cat-name').value,
+      color: $('#new-cat-color').value,
+      members: allMembers.map(m => m.id)
+    }) });
+    $('#new-cat-name').value = '';
+    await loadMembers(); renderSidebar();
+    renderAdminCategories();
+  });
   $('#btn-ics').addEventListener('click', copyIcsLink);
 });

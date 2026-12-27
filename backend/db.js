@@ -9,10 +9,10 @@ const TMP_FILE = DATA_FILE + '.tmp';
 
 function load() {
   if (fs.existsSync(DATA_FILE)) {
-    try { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
-    catch { return { users: [], events: [], event_members: [], settings: { school_zone: 'A' } }; }
+    try { const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); if (!d.categories) d.categories = []; return d; }
+    catch { return { users: [], events: [], event_members: [], categories: [], settings: { school_zone: 'A' } }; }
   }
-  return { users: [], events: [], event_members: [], settings: { school_zone: 'A' } };
+  return { users: [], events: [], event_members: [], categories: [], settings: { school_zone: 'A' } };
 }
 
 // Écriture atomique : .tmp puis rename (pas de corruption si crash)
@@ -53,6 +53,12 @@ module.exports = {
   _save: () => save(db),
   getSettings() { return db.settings || { school_zone: 'A' }; },
   setSetting(key, value) { if (!db.settings) db.settings = {}; db.settings[key] = value; save(db); },
+  // Catégories
+  getCategories() { return db.categories; },
+  getCategory(id) { return db.categories.find(c => c.id === id); },
+  addCategory(cat) { db.categories.push(cat); save(db); },
+  updateCategory(id, fields) { const c = db.categories.find(x => x.id === id); if (c) { Object.assign(c, fields); save(db); } },
+  deleteCategory(id) { db.categories = db.categories.filter(c => c.id !== id); db.events.forEach(e => { if (e.category_id === id) delete e.category_id; }); save(db); },
   prepare(sql) {
     return {
       get: (...params) => {
@@ -94,7 +100,9 @@ module.exports = {
       .map(e => {
         const creator = db.users.find(u => u.id === e.created_by);
         const members = db.event_members.filter(em => em.event_id === e.id).map(em => db.users.find(u => u.id === em.user_id)).filter(Boolean).map(u => ({ id: u.id, name: u.name, color: u.color }));
-        return { ...e, creator_name: creator?.name, creator_color: creator?.color, files: e.files || [], members };
+        return { ...e, creator_name: creator?.name, creator_color: creator?.color,
+                 category: e.category_id ? (db.categories.find(c => c.id === e.category_id) || null) : null,
+                 files: e.files || [], members };
       });
   },
   getEventsForUser(userId) {
