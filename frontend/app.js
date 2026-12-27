@@ -400,7 +400,7 @@ function renderMonthView() {
 
   const grid = $('#calendar');
   grid.innerHTML = '';
-  grid.classList.remove('week-view', 'day-view', 'time-grid');
+  grid.classList.remove('week-view', 'day-view', 'year-view', 'time-grid');
 
   DAYS.forEach(d => {
     const el = document.createElement('div');
