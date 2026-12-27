@@ -1214,19 +1214,29 @@ document.addEventListener('DOMContentLoaded', () => {
     r.readAsDataURL(f);
   });
 
-  // Swipe vertical (haut->bas ou bas->haut) sur le planning -> actualise les événements
-  let pullY = null;
+  // Swipes sur le planning :
+  //  - vertical (haut->bas ou bas->haut) > 90px -> actualise les événements
+  //  - horizontal (gauche/droite) > 60px -> change de jour/semaine/mois/année selon la vue
+  // NB: on écoute aussi touchcancel (le WebView Android y bascule quand il scrolle)
+  let swipeStart = null;
   const calArea = $('.calendar-area');
   if (calArea) {
-    calArea.addEventListener('touchstart', e => { pullY = e.touches[0].clientY; }, { passive: true });
-    calArea.addEventListener('touchend', e => {
-      if (pullY === null) return;
-      const dy = e.changedTouches[0].clientY - pullY;
-      pullY = null;
-      if (Math.abs(dy) > 90) { // swipe vertical > 90px (haut->bas ou bas->haut)
-        loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
-      }
+    calArea.addEventListener('touchstart', e => {
+      swipeStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     }, { passive: true });
+    const onSwipeEnd = e => {
+      if (!swipeStart) return;
+      const dx = e.changedTouches[0].clientX - swipeStart.x;
+      const dy = e.changedTouches[0].clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dy) > 90 && Math.abs(dy) > Math.abs(dx)) {
+        loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
+      } else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) {
+        navigate(dx < 0 ? 1 : -1); // swipe gauche = suivant, droite = précédent
+      }
+    };
+    calArea.addEventListener('touchend', onSwipeEnd, { passive: true });
+    calArea.addEventListener('touchcancel', onSwipeEnd, { passive: true });
   }
 
   $('#btn-admin').addEventListener('click', openAdmin);
