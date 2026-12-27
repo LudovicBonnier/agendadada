@@ -74,6 +74,17 @@ body {
 #admin-page { flex: 1; height: auto; min-height: 0; background: var(--bg); }
 .admin-page-inner { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; background: var(--bg-card); }
 #admin-page .modal-header { position: sticky; top: 0; }
+/* Bouton Enregistrer flottant en bas à droite de la page admin */
+.fab-save {
+  position: fixed;
+  right: 1.2rem;
+  bottom: 1.2rem;
+  padding: .8rem 1.4rem;
+  font-size: 1rem;
+  border-radius: 30px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.45);
+  z-index: 60;
+}
 
 /* ===== Login ===== */
 #login-page { justify-content: center; align-items: center; background: linear-gradient(135deg, #1a1a2e, #0f3460); }
