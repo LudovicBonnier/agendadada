@@ -799,7 +799,7 @@ async function renderAdminCategories() {
       <td><button class="mini-btn cat-save" data-id="${c.id}" title="Enregistrer">💾</button>
           <button class="mini-btn cat-import" data-id="${c.id}" title="Importer un fichier iCal (.ics) dans cette catégorie">📥</button>
           <button class="mini-btn cat-del" data-id="${c.id}" title="Supprimer">🗑</button>
-          <input type="file" accept=".ics,text/calendar" class="cat-import-file" data-id="${c.id}" style="display:none"></td>`;
+          <input type="file" accept=".ics,text/calendar" multiple class="cat-import-file" data-id="${c.id}" style="display:none"></td>`;
     tr.querySelector('.cat-members').appendChild(membersTd);
     tbody.appendChild(tr);
   }
@@ -819,12 +819,14 @@ async function renderAdminCategories() {
     tbody.querySelector(`.cat-import-file[data-id="${btn.dataset.id}"]`).click();
   }));
   tbody.querySelectorAll('.cat-import-file').forEach(inp => inp.addEventListener('change', async () => {
-    const f = inp.files[0]; if (!f) return;
-    const ics = await f.text();
+    const fs = [...inp.files]; if (!fs.length) return;
     inp.value = '';
     try {
-      const r = await api('/api/import-ics', { method: 'POST', body: JSON.stringify({ category_id: inp.dataset.id, ics }) });
-      alert(`📥 Import terminé : ${r.imported} événement(s) importé(s) dans la catégorie, ${r.skipped} doublon(s) ignoré(s).`);
+      const files = [];
+      for (const f of fs) files.push({ name: f.name, ics: await f.text() });
+      const r = await api('/api/import-ics', { method: 'POST', body: JSON.stringify({ category_id: inp.dataset.id, files }) });
+      const detail = Object.entries(r.by_category || {}).map(([k, v]) => `${v} → ${k}`).join(', ');
+      alert(`📥 Import terminé : ${r.imported} événement(s) importé(s), ${r.skipped} doublon(s) ignoré(s).\n${detail}`);
       loadEvents().then(renderCalendar);
     } catch (e) { alert('❌ ' + e.message); }
   }));

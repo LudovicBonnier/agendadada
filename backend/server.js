@@ -498,30 +498,39 @@ const server = http.createServer(async (req, res) => {
 
   // --- Import iCal dans une catégorie ---
   if (p === '/api/import-ics' && m === 'POST') {
-    const b = await readBody(req, 20e6);
-    if (!b.ics || typeof b.ics !== 'string') return json(res, 400, { error: 'Contenu iCal requis (champ ics)' });
-    const cat = b.category_id ? db.getCategory(b.category_id) : null;
-    if (b.category_id && !cat) return json(res, 404, { error: 'Catégorie introuvable' });
-    if (cat && user.role !== 'admin' && !(cat.member_ids || []).includes(user.id)) return json(res, 403, { error: 'Droits insuffisants sur cette catégorie' });
-    const parsed = parseICS(b.ics);
-    const memberIds = cat ? (cat.member_ids && cat.member_ids.length ? cat.member_ids : [user.id]) : [user.id];
+    const b = await readBody(req, 30e6);
+    // Accepte { category_id, ics } (fichier unique) ou { category_id, files: [{name, ics}] } (plusieurs calendriers)
+    const files = Array.isArray(b.files) && b.files.length ? b.files : (b.ics ? [{ name: 'import.ics', ics: b.ics }] : []);
+    if (!files.length) return json(res, 400, { error: 'Contenu iCal requis (champ ics ou files)' });
+    const fallbackCat = b.category_id ? db.getCategory(b.category_id) : null;
+    if (b.category_id && !fallbackCat) return json(res, 404, { error: 'Catégorie introuvable' });
+    if (fallbackCat && user.role !== 'admin' && !(fallbackCat.member_ids || []).includes(user.id)) return json(res, 403, { error: 'Droits insuffisants sur cette catégorie' });
     let imported = 0, skipped = 0;
-    for (const e of parsed) {
-      const uid = e.id;
-      if (db._data.events.some(ev => ev.import_uid === uid)) { skipped++; continue; }
-      const id = crypto.randomUUID();
-      const ev = { id, title: e.title, description: e.description || '', start_time: e.start_time,
-        end_time: e.end_time || e.start_time, all_day: e.all_day ? 1 : 0, location: '',
-        created_by: user.id, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-        import_uid: uid };
-      if (cat) ev.category_id = cat.id;
-      db._data.events.push(ev);
-      for (const m of memberIds) db._data.event_members.push({ event_id: id, user_id: m });
-      imported++;
+    const byCat = {};
+    for (const f of files) {
+      // Calendrier Google "Famille.ics" -> catégorie "Famille" si elle existe, sinon catégorie de repli
+      const calName = String(f.name || '').replace(/\.ics$/i, '').trim();
+      const cat = db.getCategories().find(c => (c.name || '').trim().toLowerCase() === calName.toLowerCase()) || fallbackCat;
+      if (cat && user.role !== 'admin' && !(cat.member_ids || []).includes(user.id) && cat !== fallbackCat) continue;
+      const parsed = parseICS(f.ics || '');
+      const memberIds = cat ? (cat.member_ids && cat.member_ids.length ? cat.member_ids : [user.id]) : [user.id];
+      for (const e of parsed) {
+        if (db._data.events.some(ev => ev.import_uid === e.id)) { skipped++; continue; }
+        const id = crypto.randomUUID();
+        const ev = { id, title: e.title, description: e.description || '', start_time: e.start_time,
+          end_time: e.end_time || e.start_time, all_day: e.all_day ? 1 : 0, location: '',
+          created_by: user.id, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+          import_uid: e.id };
+        if (cat) ev.category_id = cat.id;
+        db._data.events.push(ev);
+        for (const m of memberIds) db._data.event_members.push({ event_id: id, user_id: m });
+        imported++;
+        byCat[cat ? cat.name : '(sans catégorie)'] = (byCat[cat ? cat.name : '(sans catégorie)'] || 0) + 1;
+      }
     }
     db._save();
-    log(user, 'ics_import', `${imported} importés, ${skipped} ignorés (doublons) → ${cat ? cat.name : 'sans catégorie'}`);
-    return json(res, 200, { imported, skipped });
+    log(user, 'ics_import', `${imported} importés, ${skipped} doublons — ${Object.entries(byCat).map(([k, v]) => k + ':' + v).join(', ')}`);
+    return json(res, 200, { imported, skipped, by_category: byCat });
   }
 
   // --- Calendriers externes iCal ---
