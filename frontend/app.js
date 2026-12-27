@@ -337,7 +337,7 @@ function timeGrid(days) {
     hoursCol.appendChild(l);
   }
   body.appendChild(hoursCol);
-  days.forEach(d => {
+  days.forEach((d, i) => {
     const col = document.createElement('div');
     col.className = 'tg-day' + (d.date.toDateString() === new Date().toDateString() ? ' today' : '');
     const dayStr = d.date.toISOString().slice(0, 10);
@@ -370,11 +370,15 @@ function timeGrid(days) {
       el.addEventListener('click', e => { e.stopPropagation(); if (ev.source === 'external') alert('🌐 ' + ev.title + ' — ' + ev.ext_cal_name); else openEventModal(ev); });
       col.appendChild(el);
     });
-    col.addEventListener('click', () => {
-      // clic sur une colonne jour (semaine/jour) -> ouvre la vue jour de ce jour
-      selectedDay = new Date(d.date);
-      currentDate = new Date(d.date);
-      setView('day');
+    col.addEventListener('click', (e) => {
+      // clic dans la grille à une heure donnée -> création d'événement à cette date/heure
+      const rect = col.getBoundingClientRect();
+      const frac = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+      const hour = bounds.start + frac * (bounds.end - bounds.start);
+      const dt = new Date(d.date);
+      dt.setHours(Math.floor(hour), Math.round((hour % 1) * 60), 0, 0);
+      selectedDay = dt;
+      openEventModal(null, dt);
     });
     body.appendChild(col);
   });
