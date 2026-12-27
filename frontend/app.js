@@ -1202,6 +1202,21 @@ document.addEventListener('DOMContentLoaded', () => {
     r.readAsDataURL(f);
   });
 
+  // "Swipe de bas en haut" sur le planning -> actualise les événements
+  let pullY = null;
+  const calArea = $('.calendar-area');
+  if (calArea) {
+    calArea.addEventListener('touchstart', e => { pullY = e.touches[0].clientY; }, { passive: true });
+    calArea.addEventListener('touchend', e => {
+      if (pullY === null) return;
+      const dy = e.changedTouches[0].clientY - pullY;
+      pullY = null;
+      if (dy < -90) { // swipe vers le haut > 90px
+        loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
+      }
+    }, { passive: true });
+  }
+
   $('#btn-admin').addEventListener('click', openAdmin);
   $('#btn-close-admin').addEventListener('click', closeAdmin);
   // Logo + titre -> retour à l'accueil (calendrier)
