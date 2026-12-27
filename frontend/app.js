@@ -481,9 +481,10 @@ async function openAdmin() {
         <option value="parent" ${u.role==='parent'?'selected':''}>Parent</option>
         <option value="enfant" ${u.role==='enfant'?'selected':''}>Enfant</option>
       </select></td>
-      <td><input type="password" placeholder="Nouveau MDP" data-field="password" data-id="${u.id}" class="admin-input admin-pwd">
+      <td><div class="pwd-cell">
+          <input type="password" placeholder="Nouveau MDP" data-field="password" data-id="${u.id}" class="admin-input admin-pwd">
           <input type="password" placeholder="Confirmer" data-field="password2" data-id="${u.id}" class="admin-input admin-pwd2">
-          <span class="pwd-msg" data-id="${u.id}"></span></td>
+        </div><span class="pwd-msg" data-id="${u.id}"></span></td>
       <td><button class="mini-btn admin-save-pwd" data-id="${u.id}" title="Enregistrer le mot de passe">💾</button>
           <button class="mini-btn admin-magic" data-id="${u.id}" title="Générer un lien magique de connexion">🔗</button>
           <button class="mini-btn admin-del" data-id="${u.id}" ${u.id===currentUser.id?'disabled':''} title="Supprimer">🗑</button></td>

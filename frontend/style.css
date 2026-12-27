@@ -398,6 +398,9 @@ tr.file-obsolete a { color: var(--text-dim); }
 .admin-table th { text-align: left; color: var(--text-dim); font-size: .75rem; padding: .4rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .admin-table td { padding: .5rem .4rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .admin-table td .mini-btn { font-size: 1rem; padding: .25rem .35rem; }
+.pwd-cell { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; min-width: 220px; }
+.pwd-cell .admin-input { width: 100%; }
+.pwd-msg { display: block; font-size: .75rem; margin-top: .25rem; min-height: 1em; }
 .cat-members-cell { display: flex; flex-wrap: wrap; gap: .15rem .6rem; max-width: 320px; }
 .admin-input {
   background: var(--bg);
