@@ -564,13 +564,13 @@ async function renderAdminCategories() {
       lbl.style.cssText = 'display:inline-flex;align-items:center;gap:.25rem;margin-right:.6rem;font-size:.8rem;cursor:pointer';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
-      cb.checked = (c.members || []).includes(m.id);
+      cb.checked = (c.member_ids || (c.members||[]).map(x => x.id || x)).includes(m.id);
       cb.addEventListener('change', async () => {
         const members = allMembers.filter(mm => {
           const el = tbody.querySelector(`input[data-cat="${c.id}"][value="${mm.id}"]`);
           return el && el.checked;
         }).map(mm => mm.id);
-        await api(`/api/categories/${c.id}`, { method: 'PUT', body: JSON.stringify({ members }) });
+        await api(`/api/categories/${c.id}`, { method: 'PUT', body: JSON.stringify({ member_ids: members }) });
         await loadMembers(); renderSidebar();
       });
       cb.dataset.cat = c.id; cb.value = m.id;
@@ -598,7 +598,7 @@ async function renderAdminCategories() {
       const el = tbody.querySelector(`input[data-cat="${id}"][value="${mm.id}"]`);
       return el && el.checked;
     }).map(mm => mm.id);
-    await api(`/api/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name, color, members }) });
+    await api(`/api/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name, color, member_ids: members }) });
     await loadMembers(); renderSidebar();
     renderAdminCategories();
   }));
@@ -806,7 +806,7 @@ document.addEventListener('DOMContentLoaded', () => {
     await api('/api/categories', { method: 'POST', body: JSON.stringify({
       name: $('#new-cat-name').value,
       color: $('#new-cat-color').value,
-      members: allMembers.map(m => m.id)
+      member_ids: allMembers.map(m => m.id)
     }) });
     $('#new-cat-name').value = '';
     await loadMembers(); renderSidebar();
