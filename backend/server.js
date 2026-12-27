@@ -21,6 +21,54 @@ const MIME = {
 // --- Sessions persistantes (90 jours) stockées dans data.json via db ---
 // (plus de sessions purement en mémoire : elles survivent au redémarrage)
 
+// Analyse un User-Agent en type d'appareil + modèle lisible (ex: "Smartphone · Samsung SM-A546B (Galaxy A54) · Chrome 159")
+function parseDevice(ua) {
+  ua = (ua || '').trim();
+  if (!ua) return { type: 'unknown', icon: '❓', label: 'Inconnu', model: '' };
+  let prefix = '';
+  let rest = ua;
+  const pm = ua.match(/^(Lien magique)\s*·\s*(.*)$/);
+  if (pm) { prefix = 'Lien magique · '; rest = pm[2]; }
+  else if (ua === 'test') { return { type: 'other', icon: '🧪', label: 'Test', model: '' }; }
+
+  // Navigateur
+  let browser = '';
+  if (/Edg\/([\d.]+)/.test(rest)) browser = 'Edge ' + RegExp.$1;
+  else if (/OPR\/([\d.]+)/.test(rest)) browser = 'Opera ' + RegExp.$1;
+  else if (/Chrome\/([\d.]+)/.test(rest)) browser = 'Chrome ' + RegExp.$1;
+  else if (/Firefox\/([\d.]+)/.test(rest)) browser = 'Firefox ' + RegExp.$1;
+  else if (/Version\/([\d.]+).*Safari/.test(rest)) browser = 'Safari ' + RegExp.$1;
+
+  // Modèle / OS
+  let type = 'pc', icon = '💻', model = '', os = '';
+  if (/iPad/.test(rest)) { type = 'tablet'; icon = '📱'; model = 'iPad'; os = 'iPadOS'; }
+  else if (/iPhone/.test(rest)) { type = 'smartphone'; icon = '📱'; model = 'iPhone'; os = 'iOS'; }
+  else if (/Android/.test(rest)) {
+    type = /Mobile/.test(rest) ? 'smartphone' : 'tablet'; icon = type === 'tablet' ? '📱' : '📱';
+    const am = rest.match(/Android [\d.]+;\s*([^;)]+?)\s*(?:Build|;)/);
+    let m = am ? am[1].trim() : '';
+    if (/^(mobile|wv|k|tablet)$/i.test(m)) m = '';
+    // Nettoie le modèle Android (ex: "SAMSUNG SM-A546B" -> "Samsung SM-A546B")
+    if (m) {
+      const brandMap = { SAMSUNG: 'Samsung', Xiaomi: 'Xiaomi', HUAWEI: 'Huawei', HONOR: 'Honor', OPPO: 'Oppo', vivo: 'Vivo', OnePlus: 'OnePlus', Google: 'Pixel', realme: 'Realme', Motorola: 'Motorola', Sony: 'Sony', HTC: 'HTC', LG: 'LG' };
+      for (const [k, v] of Object.entries(brandMap)) if (m.toUpperCase().startsWith(k.toUpperCase())) { m = v + ' ' + m.slice(k.length).trim(); break; }
+      // Table de correspondance modèles Samsung courants
+      const samsung = { 'SM-A546B': 'Galaxy A54', 'SM-A546E': 'Galaxy A54', 'SM-S928B': 'Galaxy S24 Ultra', 'SM-S918B': 'Galaxy S23 Ultra', 'SM-S911B': 'Galaxy S23', 'SM-A155F': 'Galaxy A15', 'SM-G991B': 'Galaxy S21', 'SM-A525F': 'Galaxy A52', 'SM-S901B': 'Galaxy S22' };
+      if (samsung[m.replace(/^Samsung\s*/i, '')]) m = 'Samsung ' + samsung[m.replace(/^Samsung\s*/i, '')] + ' (' + m.replace(/^Samsung\s*/i, '') + ')';
+    }
+    model = m || '';
+    os = 'Android ' + ((rest.match(/Android ([\d.]+)/) || [])[1] || '');
+  }
+  else if (/Windows NT 10/.test(rest)) { os = 'Windows 10/11'; model = 'PC Windows'; }
+  else if (/Windows NT/.test(rest)) { os = 'Windows'; model = 'PC Windows'; }
+  else if (/Macintosh/.test(rest)) { os = 'macOS'; const im = rest.match(/Mac OS X ([\d_]+)/); model = 'Mac' + (im ? ' (' + im[1].replace(/_/g, '.') + ')' : ''); }
+  else if (/Linux/.test(rest)) { os = 'Linux'; model = 'PC Linux'; }
+  else if (/CrOS/.test(rest)) { os = 'ChromeOS'; model = 'Chromebook'; }
+
+  const label = prefix + (model ? model + (os && model !== os ? ' · ' + os : '') : (os || 'Appareil')) + (browser ? ' · ' + browser : '');
+  return { type, icon, label, model, os, browser };
+}
+
 function json(res, code, data) {
   const body = JSON.stringify(data);
   res.writeHead(code, {
@@ -458,7 +506,8 @@ const server = http.createServer(async (req, res) => {
     const list = Object.entries(db.listSessions()).map(([token, s]) => {
       const u = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(s.user_id);
       return { token: token.slice(0, 8) + '…', full_token: token, user: u ? { name: u.name, email: u.email, role: u.role } : null,
-               device: s.device, created_at: s.created_at, last_seen: s.last_seen, expires_at: new Date(s.expires_at).toISOString() };
+               device: s.device, parsed: parseDevice(s.device || ''),
+               created_at: s.created_at, last_seen: s.last_seen, expires_at: new Date(s.expires_at).toISOString() };
     }).sort((a, b) => (b.last_seen || '').localeCompare(a.last_seen || ''));
     return json(res, 200, list);
   }

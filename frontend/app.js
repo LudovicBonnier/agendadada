@@ -833,7 +833,7 @@ async function renderAdminDevices() {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${d.user ? d.user.name + '<br><small style="color:var(--text-dim)">' + d.user.email + '</small>' : '—'}</td>
-      <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis" title="${(d.device||'').replace(/"/g,'&quot;')}">${d.device || '—'}</td>
+      <td title="${(d.device||'').replace(/"/g,'&quot;')}">${d.parsed ? d.parsed.icon + ' ' + d.parsed.label.replace(/</g,'&lt;') : (d.device || '—')}</td>
       <td>${fmt(d.created_at)}</td>
       <td>${fmt(d.last_seen)}</td>
       <td>${fmt(d.expires_at)}</td>
