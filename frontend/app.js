@@ -1063,7 +1063,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $$('.view-btn').forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.view)));
 
   // Ajouter un calendrier externe iCal (bouton ＋ de "Autres agendas")
-  $('#add-shared').addEventListener('click', async () => {
+  $('#add-shared')?.addEventListener('click', async () => {
     const url = prompt('URL du calendrier iCal (https://...) :');
     if (!url || !/^https?:\/\//i.test(url)) return;
     const name = prompt('Nom de cet agenda :', 'Agenda externe') || 'Agenda externe';
