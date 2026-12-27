@@ -821,6 +821,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   // ===== Fichiers statiques (frontend) =====
+  // favicon.ico -> logo.svg (évite les 404 du navigateur/WebView)
+  if (p === '/favicon.ico') {
+    const logo = path.join(FRONTEND, 'logo.svg');
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
+    return fs.createReadStream(logo).pipe(res);
+  }
   let filePath = path.join(FRONTEND, p === '/' ? 'index.html' : p);
   if (!filePath.startsWith(FRONTEND)) { res.writeHead(403); return res.end(); }
   fs.readFile(filePath, (err, content) => {
