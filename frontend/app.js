@@ -364,6 +364,11 @@ function openEventModal(event, date) {
     if (event && event.category_id === c.id) opt.selected = true;
     catSel.appendChild(opt);
   });
+  // Par défaut à la création : la catégorie « Famille » si elle existe
+  if (!event) {
+    const fam = allCategories.find(c => (c.name || '').trim().toLowerCase() === 'famille');
+    if (fam) catSel.value = fam.id;
+  }
   if (!event && currentUser.role === 'enfant') catSel.disabled = true;
   $('#event-title').value = event ? event.title : '';
   $('#event-desc').value = event ? (event.description || '') : '';
