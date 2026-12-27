@@ -120,58 +120,8 @@
     </div>
     <div id="sidebar-overlay" class="sidebar-overlay"></div>
     <button id="fab-add" class="fab-add" title="Ajouter un événement">＋</button>
-  </div>
 
-  <!-- ========== MODALE : Nouvel événement ========== -->
-  <div id="event-modal" class="modal hidden">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2 id="modal-title">Nouvel événement</h2>
-        <button class="icon-btn modal-close">✕</button>
-      </div>
-      <form id="event-form">
-        <input type="hidden" id="event-id">
-        <label>Propriétaire
-          <select id="event-category">
-            <option value="">— Moi (créateur) —</option>
-          </select>
-        </label>
-        <label>Titre
-          <input type="text" id="event-title" required placeholder="Ex: Dîner chez mamie">
-        </label>
-        <label>Description
-          <textarea id="event-desc" rows="2" placeholder="Détails..."></textarea>
-        </label>
-        <div class="form-row">
-          <label>Début
-            <input type="datetime-local" id="event-start" required>
-          </label>
-          <label>Fin
-            <input type="datetime-local" id="event-end" required>
-          </label>
-        </div>
-        <label>Lieu
-          <input type="text" id="event-location" placeholder="Adresse...">
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="event-allday"> Journée entière
-        </label>
-        <label>Participants
-          <div id="event-members" class="member-picker"></div>
-        </label>
-        <label>📎 Documents / notes joints
-          <input type="file" id="event-files" multiple style="font-size:.8rem">
-          <ul id="event-files-list" class="files-list"></ul>
-        </label>
-        <div class="modal-actions">
-          <button type="button" id="btn-delete-event" class="btn-danger hidden">Supprimer</button>
-          <button type="submit" class="btn-primary">Enregistrer</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ========== PAGE : Administration (remplace le calendrier) ========== -->
+<!-- ========== PAGE : Administration (remplace le calendrier) ========== -->
   <div id="admin-page" class="page hidden">
     <div class="admin-page-inner">
       <div class="modal-header">
@@ -303,7 +253,58 @@
     <button id="btn-save-all" class="btn-primary fab-save" title="Enregistrer les modifications des membres">💾 Enregistrer</button>
   </div>
 
-  <script src="holidays.js"></script>
+  </div>
+
+  <!-- ========== MODALE : Nouvel événement ========== -->
+  <div id="event-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modal-title">Nouvel événement</h2>
+        <button class="icon-btn modal-close">✕</button>
+      </div>
+      <form id="event-form">
+        <input type="hidden" id="event-id">
+        <label>Propriétaire
+          <select id="event-category">
+            <option value="">— Moi (créateur) —</option>
+          </select>
+        </label>
+        <label>Titre
+          <input type="text" id="event-title" required placeholder="Ex: Dîner chez mamie">
+        </label>
+        <label>Description
+          <textarea id="event-desc" rows="2" placeholder="Détails..."></textarea>
+        </label>
+        <div class="form-row">
+          <label>Début
+            <input type="datetime-local" id="event-start" required>
+          </label>
+          <label>Fin
+            <input type="datetime-local" id="event-end" required>
+          </label>
+        </div>
+        <label>Lieu
+          <input type="text" id="event-location" placeholder="Adresse...">
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="event-allday"> Journée entière
+        </label>
+        <label>Participants
+          <div id="event-members" class="member-picker"></div>
+        </label>
+        <label>📎 Documents / notes joints
+          <input type="file" id="event-files" multiple style="font-size:.8rem">
+          <ul id="event-files-list" class="files-list"></ul>
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-delete-event" class="btn-danger hidden">Supprimer</button>
+          <button type="submit" class="btn-primary">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+    <script src="holidays.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
