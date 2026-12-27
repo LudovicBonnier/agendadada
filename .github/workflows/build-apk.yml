@@ -38,7 +38,7 @@ jobs:
       - name: Init npm racine + Capacitor
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
 
       - name: Générer le projet Android
         run: npx cap add android
@@ -48,10 +48,13 @@ jobs:
           npm install @capacitor/assets
           npx @capacitor/assets generate --android
 
-      - name: Sync + local.properties
+      - name: Sync + local.properties + versionName = SHA du build
         run: |
           npx cap sync android
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+          SHA=$(echo $GITHUB_SHA | cut -c1-8)
+          sed -i "s/versionName \"[^\"]*\"/versionName \"$SHA\"/" android/app/build.gradle
+          grep versionName android/app/build.gradle
 
       - name: Build APK debug
         run: |

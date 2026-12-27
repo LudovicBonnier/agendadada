@@ -49,6 +49,13 @@ body {
   overflow: hidden;
 }
 
+.update-banner {
+  background: #f59e0b; color: #1a1a2e; padding: .5rem 1rem;
+  font-size: .95rem; font-weight: 600; text-align: center;
+}
+.update-banner a { color: #1a1a2e; text-decoration: underline; }
+.update-banner .mini-btn { float: right; }
+
 .hidden { display: none !important; }
 .page { height: 100vh; display: flex; flex-direction: column; }
 

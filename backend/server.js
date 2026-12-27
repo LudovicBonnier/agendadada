@@ -305,6 +305,15 @@ const server = http.createServer(async (req, res) => {
     return res.end(ics.join('\r\n'));
   }
 
+  // Version courante du serveur (sha git local) — pour détecter une APK à mettre à jour
+  if (p === '/version.txt') {
+    try {
+      const sha = require('child_process').execSync('git -C ' + path.join(__dirname, '..') + ' log -1 --format=%h').toString().trim();
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+      return res.end(sha);
+    } catch { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('unknown'); }
+  }
+
   // ===== Fichiers statiques (frontend) =====
   let filePath = path.join(FRONTEND, p === '/' ? 'index.html' : p);
   if (!filePath.startsWith(FRONTEND)) { res.writeHead(403); return res.end(); }

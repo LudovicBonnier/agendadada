@@ -509,6 +509,21 @@ function initTheme() {
   const sel = $('#theme-select'); if (sel) sel.value = t;
 }
 
+// ===== Détection mise à jour APK (uniquement en natif Capacitor) =====
+async function checkAppUpdate() {
+  try {
+    if (!window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) return;
+    const { App } = Capacitor.Plugins;
+    if (!App || !App.getInfo) return;
+    const info = await App.getInfo();
+    const res = await fetch('/version.txt');
+    const serverSha = (await res.text()).trim();
+    if (serverSha && serverSha !== 'unknown' && info.version !== serverSha) {
+      $('#update-banner').classList.remove('hidden');
+    }
+  } catch {}
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   // menu profil
@@ -527,6 +542,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   if (token && currentUser) showApp();
+  checkAppUpdate();
+
+  $('#update-dismiss').addEventListener('click', () => $('#update-banner').classList.add('hidden'));
 
   $('#login-form').addEventListener('submit', async e => {
     e.preventDefault();
