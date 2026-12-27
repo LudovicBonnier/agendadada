@@ -1214,7 +1214,7 @@ document.addEventListener('DOMContentLoaded', () => {
     r.readAsDataURL(f);
   });
 
-  // "Swipe de bas en haut" sur le planning -> actualise les événements
+  // Swipe vertical (haut->bas ou bas->haut) sur le planning -> actualise les événements
   let pullY = null;
   const calArea = $('.calendar-area');
   if (calArea) {
@@ -1223,7 +1223,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (pullY === null) return;
       const dy = e.changedTouches[0].clientY - pullY;
       pullY = null;
-      if (dy < -90) { // swipe vers le haut > 90px
+      if (Math.abs(dy) > 90) { // swipe vertical > 90px (haut->bas ou bas->haut)
         loadEvents().then(() => { renderCalendar(); renderMiniCal(); });
       }
     }, { passive: true });
