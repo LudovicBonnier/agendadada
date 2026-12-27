@@ -750,6 +750,12 @@ const server = http.createServer(async (req, res) => {
     } catch { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('unknown'); }
   }
 
+  // Redirection vers la dernière APK publiée (toujours à jour via la release apk-latest)
+  if (p === '/apk' || p === '/apk.apk') {
+    res.writeHead(302, { 'Location': 'https://github.com/LudovicBonnier/agendadada/releases/download/apk-latest/app-debug.apk' });
+    return res.end();
+  }
+
   // ===== Fichiers statiques (frontend) =====
   let filePath = path.join(FRONTEND, p === '/' ? 'index.html' : p);
   if (!filePath.startsWith(FRONTEND)) { res.writeHead(403); return res.end(); }
