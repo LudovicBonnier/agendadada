@@ -119,10 +119,12 @@ function renderSidebar() {
     });
     myList.appendChild(li);
   });
-  // Catégories dans "Autres agendas"
+  // Catégories dans "Autres agendas" (l'entrée Fériés & vacances reste en haut de liste)
   const sharedList = $('#shared-calendars');
   if (sharedList) {
+    const holidaysLi = $('#li-holidays');
     sharedList.innerHTML = '';
+    if (holidaysLi) sharedList.appendChild(holidaysLi);
     allCategories.forEach(c => {
       const li = document.createElement('li');
       li.innerHTML = `<span class="cal-dot" style="background:${c.color}"></span> ${c.name} <input type="checkbox" class="cal-check" ${visibleCategories.has(c.id)?'checked':''} data-cat="${c.id}">`;

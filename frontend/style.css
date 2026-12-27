@@ -200,6 +200,20 @@ body {
 
 .ics-hint { font-size: 1rem; color: var(--text-dim); margin-top: .3rem; }
 
+.sidebar-admin-btn {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: .95rem;
+  font-weight: 600;
+  padding: .45rem .3rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.sidebar-admin-btn:hover { background: var(--bg-hover); }
+
 /* ===== Mini calendrier ===== */
 .mini-cal { margin-top: 1rem; }
 .mini-cal-header {

@@ -46,7 +46,7 @@
       <h1><img src="logo.svg" alt="" style="height:1.3em;vertical-align:-0.25em"> Appdada, t'en es fada !</h1>
       <div class="topbar-right">
         <div class="profile-menu">
-          <button id="user-badge" class="user-badge" title="Mon profil">👤</button>
+          <button id="user-badge" class="user-badge" title="Thème clair / sombre">🌗</button>
           <div id="profile-dropdown" class="dropdown hidden">
             <p class="dropdown-title">🎨 Thème</p>
             <select id="theme-select" class="dropdown-select">
@@ -81,31 +81,15 @@
         </div>
 
         <div class="sidebar-section">
-          <h3>📅 Jours fériés & vacances</h3>
-          <ul class="cal-list">
-            <li id="li-holidays"><span class="cal-dot" style="background:#8899aa"></span> <span id="holiday-zone-label">Jours fériés & vacances</span> <input type="checkbox" class="cal-check" id="chk-holidays"></li>
+          <h3>Autres agendas <span class="collapse-icon">⌃</span></h3>
+          <ul id="shared-calendars" class="cal-list">
+            <li id="li-holidays"><span class="cal-dot" style="background:#8899aa"></span> <span id="holiday-zone-label">Fériés & vacances</span> <input type="checkbox" class="cal-check" id="chk-holidays"></li>
           </ul>
         </div>
 
-        <div class="sidebar-section">
-          <h3>Autres agendas <button id="add-shared" class="mini-btn">＋</button> <span class="collapse-icon">⌃</span></h3>
-          <ul id="shared-calendars" class="cal-list"></ul>
-        </div>
-
-        <!-- Section admin -->
+        <!-- Section admin : le titre lui-même ouvre l'admin -->
         <div id="admin-section" class="sidebar-section hidden">
-          <h3>⚙️ Administration</h3>
-          <button id="btn-admin" class="btn-secondary btn-block">Gérer la famille</button>
-        </div>
-
-        <!-- Section thème (mobile / accès rapide) -->
-        <div class="sidebar-section">
-          <h3>🎨 Thème</h3>
-          <select id="theme-select-mobile" class="dropdown-select" style="width:100%">
-            <option value="dark">🌙 Sombre</option>
-            <option value="light">☀️ Clair</option>
-            <option value="system">💻 Système</option>
-          </select>
+          <button id="btn-admin" class="sidebar-admin-btn">⚙️ Administration</button>
         </div>
 
         <!-- Section intégration calendrier externe -->
