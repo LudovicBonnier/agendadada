@@ -662,7 +662,7 @@ async function openAdmin() {
     tbody.appendChild(tr);
   });
   // Écouteurs
-  // Bouton global "Enregistrer" : sauvegarde couleur/nom/email/rôle de toutes les lignes
+  // Bouton global "Enregistrer" (unique, grisé tant qu'aucune modif) : sauvegarde membres + catégories
   $('#btn-save-all').addEventListener('click', async () => {
     const btn = $('#btn-save-all');
     btn.textContent = '⏳...'; btn.disabled = true;
@@ -678,25 +678,35 @@ async function openAdmin() {
         ok++;
       } catch { err++; }
     }
-    btn.textContent = err ? `⚠ ${ok} ok, ${err} erreurs` : `✅ ${ok} enregistrés`;
-    btn.disabled = false;
-    await loadMembers(); renderSidebar();
-    setTimeout(() => { btn.textContent = '💾 Enregistrer'; }, 2500);
-  });
-  $$('.admin-color').forEach(inp => inp.addEventListener('change', async () => {
-    await api(`/api/admin/users/${inp.dataset.id}`, { method: 'PUT', body: JSON.stringify({ color: inp.value }) });
-  }));
-  $$('.admin-name').forEach(inp => inp.addEventListener('change', async () => {
-    await api(`/api/admin/users/${inp.dataset.id}`, { method: 'PUT', body: JSON.stringify({ name: inp.value }) });
-  }));
-  $$('.admin-email').forEach(inp => inp.addEventListener('change', async () => {
-    try {
-      await api(`/api/admin/users/${inp.dataset.id}`, { method: 'PUT', body: JSON.stringify({ email: inp.value }) });
-    } catch (err) {
-      alert('❌ ' + err.message);
-      inp.value = inp.defaultValue;
+    // Catégories : nom, couleur, membres cochés
+    const catsBody = $('#admin-cats-body');
+    if (catsBody) {
+      for (const c of allCategories) {
+        const name = catsBody.querySelector(`[data-cat-name="${c.id}"]`)?.value;
+        const color = catsBody.querySelector(`[data-cat-color="${c.id}"]`)?.value;
+        const members = allMembers.filter(mm => {
+          const el = catsBody.querySelector(`input[data-cat="${c.id}"][value="${mm.id}"]`);
+          return el && el.checked;
+        }).map(mm => mm.id);
+        try {
+          await api(`/api/categories/${c.id}`, { method: 'PUT', body: JSON.stringify({ name, color, member_ids: members }) });
+          ok++;
+        } catch { err++; }
+      }
     }
-  }));
+    btn.textContent = err ? `⚠ ${ok} ok, ${err} erreurs` : `✅ ${ok} enregistrés`;
+    await loadMembers(); renderSidebar();
+    setTimeout(() => { btn.textContent = '💾 Enregistrer'; btn.disabled = true; }, 2500);
+  });
+  // Toute modification sur la page admin active le bouton Enregistrer
+  const adminPage = $('#admin-page');
+  if (adminPage) {
+    const markDirty = () => { const b = $('#btn-save-all'); if (b && b.textContent.includes('Enregistrer')) b.disabled = false; };
+    adminPage.addEventListener('input', markDirty);
+    adminPage.addEventListener('change', markDirty);
+  }
+  // Les champs membres ne se sauvegardent plus seuls : toute modif active le bouton global "Enregistrer"
+  // (le tracking est assuré par les écouteurs input/change sur #admin-page)
   $$('.admin-save-pwd').forEach(btn => btn.addEventListener('click', async () => {
     const id = btn.dataset.id;
     const p1 = document.querySelector(`.admin-pwd[data-id="${id}"]`).value;
@@ -709,9 +719,7 @@ async function openAdmin() {
     document.querySelector(`.admin-pwd[data-id="${id}"]`).value = '';
     document.querySelector(`.admin-pwd2[data-id="${id}"]`).value = '';
   }));
-  $$('.admin-role').forEach(sel => sel.addEventListener('change', async () => {
-    await api(`/api/admin/users/${sel.dataset.id}`, { method: 'PUT', body: JSON.stringify({ role: sel.value }) });
-  }));
+  // Le rôle se sauvegarde via le bouton global "Enregistrer" (le change remonte à #admin-page et active le bouton)
   $$('.admin-magic').forEach(btn => btn.addEventListener('click', async () => {
     try {
       const r = await api(`/api/admin/users/${btn.dataset.id}/magic`, { method: 'POST' });
@@ -854,25 +862,13 @@ async function renderAdminCategories() {
       <td><input type="color" value="${c.color}" data-cat-color="${c.id}"></td>
       <td><input type="text" value="${c.name.replace(/"/g,'&quot;')}" data-cat-name="${c.id}" class="admin-input"></td>
       <td class="cat-members"></td>
-      <td><button class="mini-btn cat-save" data-id="${c.id}" title="Enregistrer">💾</button>
-          <button class="mini-btn cat-import" data-id="${c.id}" title="Importer un fichier iCal (.ics) dans cette catégorie">📥</button>
+      <td><button class="mini-btn cat-import" data-id="${c.id}" title="Importer un fichier iCal (.ics) dans cette catégorie">📥</button>
           <button class="mini-btn cat-del" data-id="${c.id}" title="Supprimer">🗑</button>
           <input type="file" accept=".ics,text/calendar" multiple class="cat-import-file" data-id="${c.id}" style="display:none"></td>`;
     tr.querySelector('.cat-members').appendChild(membersTd);
     tbody.appendChild(tr);
   }
-  tbody.querySelectorAll('.cat-save').forEach(btn => btn.addEventListener('click', async () => {
-    const id = btn.dataset.id;
-    const name = tbody.querySelector(`[data-cat-name="${id}"]`)?.value;
-    const color = tbody.querySelector(`[data-cat-color="${id}"]`)?.value;
-    const members = allMembers.filter(mm => {
-      const el = tbody.querySelector(`input[data-cat="${id}"][value="${mm.id}"]`);
-      return el && el.checked;
-    }).map(mm => mm.id);
-    await api(`/api/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name, color, member_ids: members }) });
-    await loadMembers(); renderSidebar();
-    renderAdminCategories();
-  }));
+  // (les catégories sont enregistrées par le bouton global "Enregistrer")
   tbody.querySelectorAll('.cat-import').forEach(btn => btn.addEventListener('click', () => {
     tbody.querySelector(`.cat-import-file[data-id="${btn.dataset.id}"]`).click();
   }));
