@@ -19,14 +19,20 @@ const $$ = sel => document.querySelectorAll(sel);
 
 // ===== Helpers API =====
 async function api(path, opts = {}) {
-  const res = await fetch(API + path, {
-    ...opts,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { 'Authorization': 'Bearer ' + token } : {}),
-      ...(opts.headers || {})
-    }
-  });
+  let res;
+  try {
+    res = await fetch(API + path, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': 'Bearer ' + token } : {}),
+        ...(opts.headers || {})
+      }
+    });
+  } catch (e) {
+    // TypeError = échec réseau (serveur injoignable, DNS, TLS rejeté...)
+    throw new Error('🌐 Serveur injoignable — vérifie ta connexion et réessaie dans un instant.');
+  }
   if (res.status === 401 && token) { logout(); throw new Error('Session expirée'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Erreur');
