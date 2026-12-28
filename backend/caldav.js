@@ -197,9 +197,8 @@ ${evResponses}
       if (!cat || !canWriteCat(user, cat)) return xml(res, 404, '');
       const evs = db._data.events.filter(e => e.category_id === cat.id);
       const data = evs.map(e => {
-        const ics = eventToICS(e, user);
-        const inner = ics.split('\r\n').slice(3, -2).join('\r\n'); // VEVENT seul
-        return ` <response><href>${homePath}${cat.id}/${e.id}.ics</href><propstat><prop><C:calendar-data>${xmlEsc(inner)}</C:calendar-data><getetag>"${e.updated_at || e.created_at || ''}"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat></response>`;
+        const ics = eventToICS(e, user); // VCALENDAR complet (ical4j exige le wrapper VCALENDAR)
+        return ` <response><href>${homePath}${cat.id}/${e.id}.ics</href><propstat><prop><C:calendar-data>${xmlEsc(ics)}</C:calendar-data><getetag>"${e.updated_at || e.created_at || ''}"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat></response>`;
       }).join('\n');
       return xml(res, 207, `<?xml version="1.0" encoding="utf-8"?>
 <multistatus xmlns="${DAV}" xmlns:C="${CAL}">
