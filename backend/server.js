@@ -384,7 +384,7 @@ async function fetchExternalEvents(cal) {
   } finally { clearTimeout(t); }
 }
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer({ maxHeaderSize: 65536 }, async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   const m = req.method;
@@ -499,7 +499,7 @@ const server = http.createServer(async (req, res) => {
   // Token CalDAV personnel (pour DAVx⁵) — généré à la volée si absent
   if (p === '/api/profile/caldav-token' && m === 'GET') {
     const u = db._data.users.find(x => x.id === user.id);
-    if (!u.caldav_token) { u.caldav_token = crypto.randomUUID() + crypto.randomUUID(); db._save(); }
+    if (!u.caldav_token) { u.caldav_token = crypto.randomBytes(16).toString("hex"); db._save(); }
     return json(res, 200, { token: u.caldav_token, url: '/caldav/', full_url: (db.getSettings().public_url || '') + '/caldav/' });
   }
   if (p === '/api/profile' && m === 'PUT') {

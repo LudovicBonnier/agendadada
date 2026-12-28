@@ -38,7 +38,7 @@ function authCaldav(req) {
   const user = db._data.users.find(u => (u.email || '').toLowerCase() === email);
   if (!user) return null;
   if (!user.caldav_token) {
-    user.caldav_token = crypto.randomUUID() + crypto.randomUUID();
+    user.caldav_token = crypto.randomBytes(16).toString("hex");
     db._save();
   }
   if (user.caldav_token !== token) return null;
