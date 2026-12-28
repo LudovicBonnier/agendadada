@@ -152,6 +152,12 @@
         <label>Nom de cet appareil (vu dans l'admin)
           <input type="text" id="profile-device-name" placeholder="ex : Galaxy A54 de Yula" style="padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">
         </label>
+        <label>🔑 Token CalDAV (mot de passe pour DAVx⁵ / appli calendrier externe)
+          <div style="display:flex;gap:.4rem">
+            <input type="text" id="profile-caldav-token" readonly style="flex:1;padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.8rem;font-family:monospace">
+            <button type="button" id="btn-copy-caldav" class="btn-secondary" title="Copier le token">📋</button>
+          </div>
+        </label>
         <div class="form-row">
           <label>Journée de
             <input type="number" id="profile-day-start" min="0" max="23" style="padding:.6rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">

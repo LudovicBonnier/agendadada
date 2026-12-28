@@ -1061,6 +1061,12 @@ async function openProfile() {
   $('#profile-day-start').value = currentUser.day_start ?? 8;
   $('#profile-day-end').value = currentUser.day_end ?? 22;
   $('#profile-device-name').value = localStorage.getItem('app_device_name') || '';
+  // Token CalDAV affiché dans le profil (récupéré une fois, mis en cache)
+  try {
+    const ct = await api('/api/profile/caldav-token');
+    const inp = $('#profile-caldav-token');
+    if (inp) inp.value = ct.token;
+  } catch {}
   const prev = $('#profile-avatar-preview'), ph = $('#profile-avatar-placeholder');
   if (currentUser.avatar) { prev.src = `/api/avatar/${currentUser.id}`; prev.classList.remove('hidden'); ph.classList.add('hidden'); }
   else { prev.classList.add('hidden'); ph.classList.remove('hidden'); }
@@ -1289,4 +1295,12 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#btn-ics').addEventListener('click', copyIcsLink);
   const btnCaldav = $('#btn-caldav');
   if (btnCaldav) btnCaldav.addEventListener('click', openCaldavSync);
+  const btnCopyCt = $('#btn-copy-caldav');
+  if (btnCopyCt) btnCopyCt.addEventListener('click', async () => {
+    const inp = $('#profile-caldav-token');
+    if (!inp || !inp.value) return;
+    try { await navigator.clipboard.writeText(inp.value); } catch {}
+    btnCopyCt.textContent = '✅';
+    setTimeout(() => btnCopyCt.textContent = '📋', 1200);
+  });
 });
