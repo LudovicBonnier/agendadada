@@ -156,6 +156,7 @@ async function handleCaldav(req, res, url) {
       const responses = cats.map(c => ` <response><href>${homePath}${c.id}/</href><propstat><prop>
   <resourcetype><collection/><C:calendar/></resourcetype>
   <displayname>${xmlEsc(c.name)}</displayname>
+  <C:supported-calendar-component-set><C:comp name="VEVENT"/></C:supported-calendar-component-set>
  </prop><status>HTTP/1.1 200 OK</status></propstat></response>`).join('\n');
       return xml(res, 207, `<?xml version="1.0" encoding="utf-8"?>
 <multistatus xmlns="${DAV}" xmlns:C="${CAL}">
@@ -180,6 +181,7 @@ ${responses}
  <response><href>${homePath}${cat.id}/</href><propstat><prop>
   <resourcetype><collection/><C:calendar/></resourcetype>
   <displayname>${xmlEsc(cat.name)}</displayname>
+  <C:supported-calendar-component-set><C:comp name="VEVENT"/></C:supported-calendar-component-set>
  </prop><status>HTTP/1.1 200 OK</status></propstat></response>
 ${evResponses}
 </multistatus>`);
